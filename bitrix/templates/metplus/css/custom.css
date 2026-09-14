@@ -3189,9 +3189,15 @@ html[data-catalog-view="concept2"] .subcategory-section {
     vertical-align: top;
 }
 
-.footer-partner-col .prime-incut {
+.footer-partner-col .logo-prime {
     padding: 0;
     margin: 0;
+}
+
+.footer-partner-col .logo-prime img {
+    display: block;
+    max-width: 170px;
+    height: auto;
 }
 
 @media (max-width: 991px) {

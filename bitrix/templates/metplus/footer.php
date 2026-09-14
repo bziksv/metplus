@@ -78,7 +78,11 @@
                 </div>
             </div>
             <div class="col-lg-2 col-md-12 footer-partner-col">
-                <a class="prime-incut white colour"></a>
+                <div class="logo-prime">
+                    <a target="_blank" href="https://prime-ltd.su/?from=https://metplus-vrn.ru/" rel="nofollow">
+                        <img style="margin: 0; padding: 0;" src="https://prime-ltd.su/logo/white.svg" alt="Prime — продвижение сайтов" width="170" height="37">
+                    </a>
+                </div>
             </div>
         </div>
 		<hr style="margin: 25px 0;">

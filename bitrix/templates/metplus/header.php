@@ -15,8 +15,6 @@
    
 
 
-  <script type="text/javascript" src="https://incut.prime-ltd.su/incut/incut.js" async></script>
-    <link rel="stylesheet" href="https://incut.prime-ltd.su/incut/incut.css">
 <?php if (strpos($APPLICATION->GetCurPage(), '/catalog/') === 0): ?>
     <script>
     (function () {
