@@ -19,7 +19,7 @@
 			"INPUT_ID" => "title-search-input",
 			"CONTAINER_ID" => "search",
 			"PRICE_CODE" => array(
-				0 => "BASE",
+				0 => "1-1000",
 			),
 			"SHOW_PREVIEW" => "Y",
 			"PREVIEW_WIDTH" => "75",

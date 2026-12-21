@@ -13,7 +13,7 @@
 		"TEMPLATE_THEME" => "site",
 		"SHOW_OLD_PRICE" => "N",
 		"PRICE_CODE" => array(
-			0 => "BASE",
+			0 => "1-1000",
 		),
 		"SHOW_PRICE_COUNT" => "1",
 		"PRICE_VAT_INCLUDE" => "Y",

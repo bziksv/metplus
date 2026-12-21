@@ -76,7 +76,23 @@ function customBasketPriceTypeHandler($productId, $quantity = 1, $arUserGroups =
     $pricePerMeterId = 17;
     $pricePerMeterPlus20Id = 18;
 
+    // Без Длина_Расчет (электроды, мотки и т.п.) Bitrix иначе берёт самую низкую
+    // доступную цену, в том числе «Цена поступления». База витрины — «1-1000».
     if (!isCustomPrice($ID_BLOCK, $productId)) {
+        $basePrice = fetchCatalogPriceRow($productId, getBaseCatalogPriceTypeId());
+        if ($basePrice && (float)$basePrice['PRICE'] > 0) {
+            $running = true;
+            try {
+                return buildCustomOptimalPriceResult(
+                    $basePrice,
+                    (float)$basePrice['PRICE'],
+                    'Цена 1-1000'
+                );
+            } finally {
+                $running = false;
+            }
+        }
+
         return true;
     }
 
