@@ -11,7 +11,9 @@ $consentChecked = !empty($arResult['PERSONAL_DATA_CONSENT']);
            required
            <?= $consentChecked ? ' checked' : '' ?>>
     <span class="form-consent__text form-static_policy-text">
-        Даю <a href="/legal/metplus-soglasie-obrabotki-pd/" target="_blank" rel="nofollow noopener">согласие на обработку персональных данных</a>
-        и подтверждаю ознакомление с <a href="/legal/metplus-politika-obrabotki-pd/" target="_blank" rel="nofollow noopener">политикой обработки персональных данных</a>.
+        Даю
+        <a href="/legal/metplus-soglasie-obrabotki-pd/" target="_blank" rel="nofollow noopener">согласие</a>
+        на обработку персональных данных и подтверждаю ознакомление с
+        <a href="/legal/metplus-politika-obrabotki-pd/" target="_blank" rel="nofollow noopener">политикой обработки персональных данных</a>.
     </span>
 </label>

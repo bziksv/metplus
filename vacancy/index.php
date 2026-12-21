@@ -85,7 +85,7 @@ $APPLICATION->SetTitle("Вакансии");
 			1 => "EMAIL",
 			2 => "FILE",
 		),
-		"USE_CAPTCHA" => "N",
+		"USE_CAPTCHA" => "Y",
 		"COMPONENT_TEMPLATE" => "vacancy"
 	),
 	false

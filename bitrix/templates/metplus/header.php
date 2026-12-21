@@ -140,9 +140,9 @@
                             ),
                             "CATEGORY_0_TITLE" => "",	// Название категории
                             "CATEGORY_0_iblock_1c_catalog" => array(	// Искать в информационных блоках типа "iblock_1c_catalog"
-                                0 => "36",
+                                0 => (string)metplusCatalogIblockId(),
                             ),
-                            "IBLOCK_ID" => "36",
+                            "IBLOCK_ID" => (string)metplusCatalogIblockId(),
                             "IBLOCK_TYPE" => "1c_catalog",
                             "CHECK_DATES" => "N",	// Искать только в активных по дате документах
                             "CONTAINER_ID" => "title-search",	// ID контейнера, по ширине которого будут выводиться результаты
@@ -161,6 +161,13 @@
                         <?php require $_SERVER['DOCUMENT_ROOT'] . '/include/head-auth.php'; ?>
 
                         <div class="head-cart">
+                            <?php
+                            if (\Bitrix\Main\Loader::includeModule('sale') && class_exists('\Bitrix\Sale\BasketComponentHelper')) {
+                                $metplusFuserId = (int)CSaleBasket::GetBasketUserID(true);
+                                \Bitrix\Sale\BasketComponentHelper::clearFUserBasketQuantity($metplusFuserId, SITE_ID);
+                                \Bitrix\Sale\BasketComponentHelper::clearFUserBasketPrice($metplusFuserId, SITE_ID);
+                            }
+                            ?>
                             <?$APPLICATION->IncludeComponent("bitrix:sale.basket.basket.line", "basket.small", Array(
                                 "HIDE_ON_BASKET_PAGES" => "N",	// Не показывать на страницах корзины и оформления заказа
                                 "POSITION_FIXED" => "N",	// Отображать корзину поверх шаблона

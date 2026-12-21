@@ -15,6 +15,8 @@ if(!defined("B_PROLOG_INCLUDED")||B_PROLOG_INCLUDED!==true)die();
 
 $arResult["PARAMS_HASH"] = md5(serialize($arParams).$this->GetTemplateName());
 
+$arParams["USE_CAPTCHA"] = (($arParams["USE_CAPTCHA"] ?? "N") === "Y") ? "Y" : "N";
+
 $arParams["EVENT_NAME"] = trim($arParams["EVENT_NAME"]);
 if($arParams["EVENT_NAME"] == '')
 	$arParams["EVENT_NAME"] = "FEEDBACK_FORM";
@@ -47,6 +49,18 @@ if($_SERVER["REQUEST_METHOD"] == "POST" && $_POST["submit"] <> '' && (!isset($_P
 		if(empty($_POST['PERSONAL_DATA_CONSENT']))
 			$arResult["ERROR_MESSAGE"][] = GetMessage("MF_CONSENT_REQUIRED");
 
+		if($arParams["USE_CAPTCHA"] == "Y")
+		{
+			include_once($_SERVER["DOCUMENT_ROOT"]."/bitrix/modules/main/classes/general/captcha.php");
+			$captcha_code = (string)($_POST["captcha_sid"] ?? '');
+			$captcha_word = (string)($_POST["captcha_word"] ?? '');
+			$cpt = new CCaptcha();
+			$captchaPass = COption::GetOptionString("main", "captcha_password", "");
+			if($captcha_word === '' || $captcha_code === '')
+				$arResult["ERROR_MESSAGE"][] = GetMessage("MF_CAPTHCA_EMPTY");
+			elseif(!$cpt->CheckCodeCrypt($captcha_word, $captcha_code, $captchaPass))
+				$arResult["ERROR_MESSAGE"][] = GetMessage("MF_CAPTCHA_WRONG");
+		}
 
 		if(empty($arResult["ERROR_MESSAGE"])){
 			$el = new CIBlockElement;
@@ -120,5 +134,8 @@ elseif($_REQUEST["success"] == $arResult["PARAMS_HASH"])
 	$arResult["OK_MESSAGE"] = $arParams["OK_TEXT"];
 }
 $arResult['USER_FIELD'] = $arPropertyField;
+
+if($arParams["USE_CAPTCHA"] == "Y")
+	$arResult["capCode"] = htmlspecialcharsbx($APPLICATION->CaptchaGetCode());
 
 $this->IncludeComponentTemplate();

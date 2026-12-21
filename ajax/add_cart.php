@@ -27,16 +27,16 @@ if ($productId <= 0 || $quantity <= 0) {
 
 ensureCatalogProductOrderable($productId);
 
-$lengthPerPiece = (float)getPropVal(36, $productId, 'DLINA_RASCHET');
+$lengthPerPiece = (float)getPropVal(METPLUS_CATALOG_IBLOCK_ID, $productId, 'DLINA_RASCHET');
 if ($lengthPerPiece > 0) {
-    if (isOnlyPiecesProduct(getPropVal(36, $productId, 'TOLKO_SHT'))) {
+    if (isOnlyPiecesProduct(getPropVal(METPLUS_CATALOG_IBLOCK_ID, $productId, 'TOLKO_SHT'))) {
         $quantity = snapOnlyPiecesMetersQuantity($quantity, $lengthPerPiece);
-    } elseif (isHalfPiecesProduct(getPropVal(36, $productId, 'TOLKO_SHT_I_0_5_SHT'))) {
+    } elseif (isHalfPiecesProduct(getPropVal(METPLUS_CATALOG_IBLOCK_ID, $productId, 'TOLKO_SHT_I_0_5_SHT'))) {
         $quantity = snapHalfPiecesMetersQuantity($quantity, $lengthPerPiece);
     }
 }
 
-if (isCustomPrice(36, $productId)) {
+if (isCustomPrice(METPLUS_CATALOG_IBLOCK_ID, $productId)) {
     PriceUpdater::syncProductPrices($productId);
 }
 
@@ -89,6 +89,13 @@ if (count($cuttingService) > 0 && !productForbidsBasketCutting($productId)) {
 $result = Basket::addProduct($fields);
 
 if ($result->isSuccess()) {
+    // BasketComponentHelper кеширует кол-во; clear сбрасывает залипший 0.
+    if (class_exists('\Bitrix\Sale\BasketComponentHelper')) {
+        $fuserId = (int)\CSaleBasket::GetBasketUserID(true);
+        \Bitrix\Sale\BasketComponentHelper::clearFUserBasketQuantity($fuserId, SITE_ID);
+        \Bitrix\Sale\BasketComponentHelper::clearFUserBasketPrice($fuserId, SITE_ID);
+        \Bitrix\Sale\BasketComponentHelper::updateFUserBasket($fuserId, SITE_ID);
+    }
     echo json_encode([
         'success' => true,
         'message' => 'Товар успешно добавлен в количестве ' . $quantity

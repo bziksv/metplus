@@ -20,7 +20,7 @@ if(!defined("B_PROLOG_INCLUDED")||B_PROLOG_INCLUDED!==true)die();
     </div>
     <? foreach($arResult['USER_FIELD'] as $field):?>
     <div class="form-group">
-        <labek class="form-label"><?=$field['NAME']?><?if($field['IS_REQUIRED'] == "Y"):?>*<?endif?>:</labek>
+        <label class="form-label"><?=$field['NAME']?><?if($field['IS_REQUIRED'] == "Y"):?>*<?endif?>:</label>
         <input type="<?=($field['CODE'] == 'PHONE') ? 'tel' : 'text'?>"
                class="form-input"
                name="<?=$field['CODE']?>"
