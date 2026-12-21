@@ -55,7 +55,7 @@ $APPLICATION->SetTitle("ООО «КОРПОРАЦИЯ МЕТАЛЛИНВЕСТ»
 		"CACHE_TYPE" => "A",
 		"COUNT_ELEMENTS" => "N",
 		"FILTER_NAME" => "sectionsFilter",
-		"IBLOCK_ID" => "36",
+		"IBLOCK_ID" => (string)metplusCatalogIblockId(),
 		"IBLOCK_TYPE" => "1c_catalog",
 		"SECTION_CODE" => "",
 		"SECTION_FIELDS" => array(0=>"",1=>"",),

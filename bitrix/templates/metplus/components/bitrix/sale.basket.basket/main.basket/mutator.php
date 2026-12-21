@@ -88,17 +88,17 @@ foreach ($this->basketItems as $row)
 	);
 
     if ($row['PRODUCT_ID'] > 0) {
-        $onlyPieces = isOnlyPiecesProduct(getPropVal(36, $row['PRODUCT_ID'], 'TOLKO_SHT'));
-        $halfPieces = isHalfPiecesProduct(getPropVal(36, $row['PRODUCT_ID'], 'TOLKO_SHT_I_0_5_SHT'));
-        $noSurcharge1m = productHasKratno1mBezNatsenki($row['PRODUCT_ID'], 36);
-        $noCutPiece = productForbidsBasketCutting($row['PRODUCT_ID'], 36);
+        $onlyPieces = isOnlyPiecesProduct(getPropVal(METPLUS_CATALOG_IBLOCK_ID, $row['PRODUCT_ID'], 'TOLKO_SHT'));
+        $halfPieces = isHalfPiecesProduct(getPropVal(METPLUS_CATALOG_IBLOCK_ID, $row['PRODUCT_ID'], 'TOLKO_SHT_I_0_5_SHT'));
+        $noSurcharge1m = productHasKratno1mBezNatsenki($row['PRODUCT_ID'], METPLUS_CATALOG_IBLOCK_ID);
+        $noCutPiece = productForbidsBasketCutting($row['PRODUCT_ID'], METPLUS_CATALOG_IBLOCK_ID);
         $rowData['ONLY_PIECES'] = $onlyPieces;
         $rowData['NO_CUT_PIECE'] = $noCutPiece;
         $rowData['HALF_PIECES'] = $halfPieces;
         $rowData['NO_SURCHARGE_1M'] = $noSurcharge1m;
-        $rowData['BASKET_WIDTH'] = floatval(getPropVal(36, $row['PRODUCT_ID'], 'SHIRINA_RASCHET'));
+        $rowData['BASKET_WIDTH'] = floatval(getPropVal(METPLUS_CATALOG_IBLOCK_ID, $row['PRODUCT_ID'], 'SHIRINA_RASCHET'));
         $rowData['IS_SHEET'] = isSheetProduct($rowData['BASKET_WIDTH']);
-        $rowData['NO_LENGTH_PRODUCT'] = isNoLengthBasketProduct($row['PRODUCT_ID'], 36);
+        $rowData['NO_LENGTH_PRODUCT'] = isNoLengthBasketProduct($row['PRODUCT_ID'], METPLUS_CATALOG_IBLOCK_ID);
         // Лист: шаг кратно 1 м длины. «0,5 шт» / «Кратно 1м без наценки» → без +10% (только резы)
         $rowData['BASIC_SHEET'] = $rowData['IS_SHEET'] && !$onlyPieces;
         $rowData['SKIP_SHEET_SURCHARGE'] = $rowData['BASIC_SHEET'] && ($halfPieces || $noSurcharge1m);
@@ -107,9 +107,9 @@ foreach ($this->basketItems as $row)
 
         $cuttingServices = getProductCuttingServices($row['PRODUCT_ID']);
         $rowData['IS_CUTTING'] = count($cuttingServices) > 0 && !$noCutPiece;
-        $rowData['BASKET_LENGTH_PER_PIECE'] = floatval(getPropVal(36, $row['PRODUCT_ID'], 'DLINA_RASCHET'));
-        $rowData['STEEL_GRADE'] = trim((string)getPropVal(36, $row['PRODUCT_ID'], '_5_MARKASAYT_ILI_RAZMER_SETKI'));
-        $rowData['BASKET_WEIGHT_PER_METER'] = getProductWeightPerMeterKg($row['PRODUCT_ID'], 36);
+        $rowData['BASKET_LENGTH_PER_PIECE'] = floatval(getPropVal(METPLUS_CATALOG_IBLOCK_ID, $row['PRODUCT_ID'], 'DLINA_RASCHET'));
+        $rowData['STEEL_GRADE'] = trim((string)getPropVal(METPLUS_CATALOG_IBLOCK_ID, $row['PRODUCT_ID'], '_5_MARKASAYT_ILI_RAZMER_SETKI'));
+        $rowData['BASKET_WEIGHT_PER_METER'] = getProductWeightPerMeterKg($row['PRODUCT_ID'], METPLUS_CATALOG_IBLOCK_ID);
 
         // ссылка на раздел каталога, где лежит товар
         if (\Bitrix\Main\Loader::includeModule('iblock')) {
@@ -117,7 +117,7 @@ foreach ($this->basketItems as $row)
             $sectionId = 0;
             $elRes = \CIBlockElement::GetList(
                 [],
-                ['ID' => $productId, 'IBLOCK_ID' => 36],
+                ['ID' => $productId, 'IBLOCK_ID' => METPLUS_CATALOG_IBLOCK_ID],
                 false,
                 false,
                 ['ID', 'IBLOCK_ID', 'IBLOCK_SECTION_ID', 'DETAIL_PAGE_URL']
@@ -138,7 +138,7 @@ foreach ($this->basketItems as $row)
             if ($sectionId > 0) {
                 $secRes = \CIBlockSection::GetList(
                     [],
-                    ['ID' => $sectionId, 'IBLOCK_ID' => 36, 'ACTIVE' => 'Y'],
+                    ['ID' => $sectionId, 'IBLOCK_ID' => METPLUS_CATALOG_IBLOCK_ID, 'ACTIVE' => 'Y'],
                     false,
                     ['ID', 'CODE', 'SECTION_PAGE_URL']
                 );

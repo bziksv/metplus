@@ -124,8 +124,21 @@ if(($arParams["ID"] > 0) && (intval($arVariables["SECTION_ID"]) <= 0) && CModule
 $aMenuLinksNew = array();
 $menuIndex = 0;
 $previousDepthLevel = 1;
+$skipUntilDepth = null;
 foreach($arResult["SECTIONS"] as $arSection)
 {
+	$depth = (int)$arSection["DEPTH_LEVEL"];
+	if ($skipUntilDepth !== null) {
+		if ($depth > $skipUntilDepth) {
+			continue;
+		}
+		$skipUntilDepth = null;
+	}
+	if (function_exists('metplusIsInternalCatalogSectionName') && metplusIsInternalCatalogSectionName($arSection["~NAME"] ?? '')) {
+		$skipUntilDepth = $depth;
+		continue;
+	}
+
 	if ($menuIndex > 0)
 		$aMenuLinksNew[$menuIndex - 1][3]["IS_PARENT"] = $arSection["DEPTH_LEVEL"] > $previousDepthLevel;
 	$previousDepthLevel = $arSection["DEPTH_LEVEL"];

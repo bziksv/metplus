@@ -1,46 +1,46 @@
 <?
 $aMenuLinks = Array(
 	Array(
-		"Арматура", 
-		"/catalog/armatura/", 
-		Array(), 
-		Array(), 
-		"" 
+		"Балка",
+		"/catalog/balka/",
+		Array(),
+		Array(),
+		""
 	),
 	Array(
-		"Нержавеющая сталь", 
-		"/catalog/nerzhaveyushchaya-stal/", 
-		Array(), 
-		Array(), 
-		"" 
+		"Лист горячекатанный",
+		"/catalog/list_goryachekatannyy/",
+		Array(),
+		Array(),
+		""
 	),
 	Array(
-		"Лист стальной", 
-		"/catalog/list-stalnoy/", 
-		Array(), 
-		Array(), 
-		"" 
+		"Лист оцинкованный",
+		"/catalog/list_otsinkovannyy/",
+		Array(),
+		Array(),
+		""
 	),
 	Array(
-		"Балка двутавровая", 
-		"/catalog/balka-dvutavrovaya/", 
-		Array(), 
-		Array(), 
-		"" 
+		"Сетка",
+		"/catalog/setka/",
+		Array(),
+		Array(),
+		""
 	),
 	Array(
-		"Труба круглая", 
-		"/catalog/truba-kruglaya/", 
-		Array(), 
-		Array(), 
-		"" 
+		"Швеллер",
+		"/catalog/shveller/",
+		Array(),
+		Array(),
+		""
 	),
 	Array(
-		"Труба профильная", 
-		"/catalog/truba-profilnaya/", 
-		Array(), 
-		Array(), 
-		"" 
+		"Электроды",
+		"/catalog/elektrody/",
+		Array(),
+		Array(),
+		""
 	)
 );
 ?>

@@ -72,6 +72,11 @@ if (0 < $arResult['SECTIONS_COUNT'])
 	}
 }
 
+if (!empty($arResult['SECTIONS']) && function_exists('metplusFilterPublicCatalogSections')) {
+	$arResult['SECTIONS'] = metplusFilterPublicCatalogSections($arResult['SECTIONS']);
+	$arResult['SECTIONS_COUNT'] = count($arResult['SECTIONS']);
+}
+
 foreach ($arResult["SECTIONS"] as $key => $arSection){
     $arResult["SECTIONS"][$arSection['ID']] = $arSection;
     unset($arResult["SECTIONS"][$key]);

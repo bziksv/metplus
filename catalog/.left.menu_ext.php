@@ -6,7 +6,7 @@ $aMenuLinksExt = array();
 
 if(CModule::IncludeModule('iblock'))
 {
-	$catalogIblockId = 36;
+	$catalogIblockId = metplusCatalogIblockId();
 	$arIBlock = CIBlock::GetArrayByID($catalogIblockId);
 
 	if (is_array($arIBlock) && $arIBlock["ACTIVE"] == "Y")

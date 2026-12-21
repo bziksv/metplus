@@ -4,7 +4,7 @@
 
 class PriceUpdater {
 
-    private static $iblockId = "36";
+    private static $iblockId = "38";
     private static $priceTypeId = 16;
     private static $pricePerMeterId = 17;
     private static $pricePerMeterPlus20Id = 18;

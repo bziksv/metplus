@@ -18,11 +18,11 @@ function snapBasketItemOnlyPiecesQuantity($basketItem)
         return false;
     }
 
-    if (!isOnlyPiecesProduct(getPropVal(36, $productId, 'TOLKO_SHT'))) {
+    if (!isOnlyPiecesProduct(getPropVal(METPLUS_CATALOG_IBLOCK_ID, $productId, 'TOLKO_SHT'))) {
         return false;
     }
 
-    $lengthPerPiece = (float)getPropVal(36, $productId, 'DLINA_RASCHET');
+    $lengthPerPiece = (float)getPropVal(METPLUS_CATALOG_IBLOCK_ID, $productId, 'DLINA_RASCHET');
     if ($lengthPerPiece <= 0) {
         return false;
     }
@@ -45,20 +45,20 @@ function snapBasketItemHalfPiecesQuantity($basketItem)
     }
 
     // листы без «0,5 шт» — свой шаг (1 м длины)
-    if (isBasicSheetProduct($productId, 36) && !isHalfPiecesProduct(getPropVal(36, $productId, 'TOLKO_SHT_I_0_5_SHT'))) {
+    if (isBasicSheetProduct($productId, METPLUS_CATALOG_IBLOCK_ID) && !isHalfPiecesProduct(getPropVal(METPLUS_CATALOG_IBLOCK_ID, $productId, 'TOLKO_SHT_I_0_5_SHT'))) {
         return false;
     }
 
-    if (!isHalfPiecesProduct(getPropVal(36, $productId, 'TOLKO_SHT_I_0_5_SHT'))) {
+    if (!isHalfPiecesProduct(getPropVal(METPLUS_CATALOG_IBLOCK_ID, $productId, 'TOLKO_SHT_I_0_5_SHT'))) {
         return false;
     }
 
     // «ТОЛЬКО ШТ» важнее — целые штуки
-    if (isOnlyPiecesProduct(getPropVal(36, $productId, 'TOLKO_SHT'))) {
+    if (isOnlyPiecesProduct(getPropVal(METPLUS_CATALOG_IBLOCK_ID, $productId, 'TOLKO_SHT'))) {
         return false;
     }
 
-    $lengthPerPiece = (float)getPropVal(36, $productId, 'DLINA_RASCHET');
+    $lengthPerPiece = (float)getPropVal(METPLUS_CATALOG_IBLOCK_ID, $productId, 'DLINA_RASCHET');
     if ($lengthPerPiece <= 0) {
         return false;
     }

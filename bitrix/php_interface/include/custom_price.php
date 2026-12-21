@@ -72,7 +72,7 @@ function customBasketPriceTypeHandler($productId, $quantity = 1, $arUserGroups =
         return true;
     }
 
-    $ID_BLOCK = 36;
+    $ID_BLOCK = metplusCatalogIblockId();
     $pricePerMeterId = 17;
     $pricePerMeterPlus20Id = 18;
 

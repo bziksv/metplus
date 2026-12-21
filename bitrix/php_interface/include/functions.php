@@ -1,11 +1,93 @@
 <?php
 
+if (!defined('METPLUS_CATALOG_IBLOCK_ID')) {
+    define('METPLUS_CATALOG_IBLOCK_ID', 38);
+}
+
+function metplusCatalogIblockId()
+{
+    return (int)METPLUS_CATALOG_IBLOCK_ID;
+}
+
+function metplusCatalogPropertyAlias($code)
+{
+    static $map = [
+        'TOLKO_SHT' => '_3_PRODAZHA_TOLKO_SHTUKI',
+        'TOLKO_SHT_I_0_5_SHT' => '_4_PRODAZHA_TOLKO_SHT_I_0_5_SHT',
+        'KRATNO_1M_BEZ_NATSENKI' => '_1_PRODAZHA_KRATNO_1M_BEZ_NATSENKI',
+        'SHT_M_VES_OT500_KG' => '_6_PRODAZHA_SHT_M_VES_OT500_KG',
+        'SHT_M_VES_OT_1000_KG' => '_5_PRODAZHA_SHT_M_VES_OT_1000_KG',
+        'LIST_KRATNO_1_5M' => '_2_PRODAZHA_LIST_KRATNO_1_5M',
+    ];
+
+    return $map[$code] ?? null;
+}
+
+function metplusIsInternalCatalogSectionName($name)
+{
+    $name = trim((string)$name);
+
+    return $name !== '' && mb_substr($name, 0, 1) === '_';
+}
+
+function metplusFilterPublicCatalogSections(array $sections)
+{
+    $hidden = [];
+    $out = [];
+
+    foreach ($sections as $section) {
+        $id = (int)($section['ID'] ?? 0);
+        $parentId = (int)($section['IBLOCK_SECTION_ID'] ?? 0);
+        $name = (string)($section['~NAME'] ?? $section['NAME'] ?? '');
+        $isHidden = metplusIsInternalCatalogSectionName($name) || ($parentId > 0 && isset($hidden[$parentId]));
+
+        if ($isHidden) {
+            if ($id > 0) {
+                $hidden[$id] = true;
+            }
+            continue;
+        }
+
+        if (!empty($section['SUB_SECTION']) && is_array($section['SUB_SECTION'])) {
+            $section['SUB_SECTION'] = array_values(array_filter(
+                $section['SUB_SECTION'],
+                static function ($sub) {
+                    $subName = (string)($sub['~NAME'] ?? $sub['NAME'] ?? '');
+                    return !metplusIsInternalCatalogSectionName($subName);
+                }
+            ));
+        }
+
+        $out[] = $section;
+    }
+
+    return $out;
+}
+
 function getProp($ID_BLOCK, $ID, $CODE)
 {
     if (CModule::IncludeModule('iblock')) {
-        $db_props = CIBlockElement::GetProperty($ID_BLOCK, $ID, array("sort" => "asc"), array("CODE" => $CODE));
-        if ($ar_props = $db_props->Fetch()) {
-            return $ar_props;
+        $codes = [$CODE];
+        $alias = metplusCatalogPropertyAlias($CODE);
+        if ($alias) {
+            $codes[] = $alias;
+        }
+
+        $iblockIds = [(int)$ID_BLOCK];
+        $element = CIBlockElement::GetByID($ID)->Fetch();
+        if ($element && (int)$element['IBLOCK_ID'] > 0 && (int)$element['IBLOCK_ID'] !== (int)$ID_BLOCK) {
+            $iblockIds[] = (int)$element['IBLOCK_ID'];
+        }
+
+        foreach ($iblockIds as $iblockId) {
+            foreach ($codes as $propCode) {
+                $db_props = CIBlockElement::GetProperty($iblockId, $ID, array("sort" => "asc"), array("CODE" => $propCode));
+                if ($ar_props = $db_props->Fetch()) {
+                    if ($ar_props['VALUE'] !== null && $ar_props['VALUE'] !== '') {
+                        return $ar_props;
+                    }
+                }
+            }
         }
     }
 }
@@ -45,7 +127,7 @@ function getBaseCatalogPriceTypeId()
 /**
  * Цена за кг = цена 1-1000 × Коэффициент_Расчет.
  */
-function getProductPricePerKg($productId, $iblockId = 36)
+function getProductPricePerKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     $productId = (int)$productId;
     if ($productId <= 0) {
@@ -73,7 +155,7 @@ function getProductPricePerKg($productId, $iblockId = 36)
     return round($basePrice * $coefficient, 2);
 }
 
-function formatProductPricePerKg($productId, $iblockId = 36)
+function formatProductPricePerKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     $price = getProductPricePerKg($productId, $iblockId);
     if ($price === null) {
@@ -115,7 +197,7 @@ function getWeightCalcFactor($value)
  * Вес одной штуки, кг = Коэффициент_Расчет × Ширина_Расчет × Длина_Расчет
  * (нет значения → 1).
  */
-function getProductPieceWeightKg($productId, $iblockId = 36)
+function getProductPieceWeightKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     $coeff = getWeightCalcFactor(getPropVal($iblockId, $productId, 'KOEFFITSENT_RASCHET'));
     $width = getWeightCalcFactor(getPropVal($iblockId, $productId, 'SHIRINA_RASCHET'));
@@ -127,7 +209,7 @@ function getProductPieceWeightKg($productId, $iblockId = 36)
 /**
  * Вес погонного метра, кг/м = вес штуки / длина.
  */
-function getProductWeightPerMeterKg($productId, $iblockId = 36)
+function getProductWeightPerMeterKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     $pieceWeight = getProductPieceWeightKg($productId, $iblockId);
     $length = getWeightCalcFactor(getPropVal($iblockId, $productId, 'DLINA_RASCHET'));
@@ -262,7 +344,7 @@ function getImageWebpSrc($src, $quality = 82)
  * Разрешает заказ товара каталога при нулевом остатке (B2B: заказ под поставку).
  * Всегда отключает учёт остатка — AVAILABLE=Y сам по себе не снимает QUANTITY_TRACE=D/Y.
  */
-function ensureCatalogProductOrderable($productId, $iblockId = 36)
+function ensureCatalogProductOrderable($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     $productId = (int)$productId;
     $iblockId = (int)$iblockId;
@@ -356,7 +438,13 @@ function getCuttingServiceHumanName($code, $fallback = '')
 
 function isSquareMeterSection($sectionCode)
 {
-    return in_array($sectionCode, ['list_g_k'], true);
+    return in_array((string)$sectionCode, [
+        'list_g_k',
+        'list_goryachekatannyy',
+        'list_otsinkovannyy',
+        'list_pvl',
+        'list_kholodnokatannyy',
+    ], true);
 }
 
 function shouldShowPlusPriceColumn($sectionCode)
@@ -375,7 +463,7 @@ function isWeightSection($sectionCode)
 function shouldShowPricePerKgColumn($sectionCode)
 {
     // Сетка: цена за кг не нужна (в картах считают по м / шт)
-    return !in_array((string)$sectionCode, ['setka_svarnaya'], true);
+    return !in_array((string)$sectionCode, ['setka_svarnaya', 'setka', 'setka_v_kartakh', 'setka_rabitsa'], true);
 }
 
 /** Разделы, где колонку «₽ / кг» показываем как «₽ / тонна» = цена «1-1000» × 1000. */
@@ -433,7 +521,7 @@ function isPieceProductNoCutting($value)
     return isOnlyPiecesProduct($value);
 }
 
-function productForbidsBasketCutting($productId, $iblockId = 36)
+function productForbidsBasketCutting($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     return isPieceProductNoCutting(
         getPropVal($iblockId, (int)$productId, '_7_POSHTUCHNYY_TOVAR_NE_REZHEM')
@@ -523,7 +611,7 @@ function isKratno1mBezNatsenkiProduct($value)
     return isOnlyPiecesProduct($value);
 }
 
-function productHasKratno1mBezNatsenki($productId, $iblockId = 36)
+function productHasKratno1mBezNatsenki($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     return isKratno1mBezNatsenkiProduct(getPropVal($iblockId, $productId, 'KRATNO_1M_BEZ_NATSENKI'));
 }
@@ -539,7 +627,7 @@ function getPipeMeterSurchargeStepMeters($lengthPerPiece)
     return $length > 0 ? $length : 1.0;
 }
 
-function productAllowsFreeMeterCutting($productId, $iblockId = 36)
+function productAllowsFreeMeterCutting($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     if (isSheetProduct(getPropVal($iblockId, $productId, 'SHIRINA_RASCHET'))) {
         return false;
@@ -681,7 +769,7 @@ function isSheetProduct($width)
 /**
  * Ширина листа для расчёта, м (0 = не лист).
  */
-function getProductSheetWidthMeters($productId, $iblockId = 36)
+function getProductSheetWidthMeters($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     $width = floatval(getPropVal($iblockId, (int)$productId, 'SHIRINA_RASCHET'));
 
@@ -692,7 +780,7 @@ function getProductSheetWidthMeters($productId, $iblockId = 36)
  * В каталоге для листов тип 17 = ₽/м² (кг × коэфф.).
  * В корзине QUANTITY хранится в погонных метрах длины → для Bitrix нужна ₽/пог.м = ₽/м² × ширина.
  */
-function catalogSheetPriceToBasketMeterPrice($productId, $catalogUnitPrice, $iblockId = 36)
+function catalogSheetPriceToBasketMeterPrice($productId, $catalogUnitPrice, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     $price = round((float)$catalogUnitPrice, 2);
     $width = getProductSheetWidthMeters($productId, $iblockId);
@@ -703,7 +791,7 @@ function catalogSheetPriceToBasketMeterPrice($productId, $catalogUnitPrice, $ibl
     return round($price * $width, 2);
 }
 
-function basketMeterPriceToCatalogSheetPrice($productId, $basketMeterPrice, $iblockId = 36)
+function basketMeterPriceToCatalogSheetPrice($productId, $basketMeterPrice, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     $price = round((float)$basketMeterPrice, 2);
     $width = getProductSheetWidthMeters($productId, $iblockId);
@@ -714,7 +802,7 @@ function basketMeterPriceToCatalogSheetPrice($productId, $basketMeterPrice, $ibl
     return round($price / $width, 2);
 }
 
-function isBasicSheetProduct($productId, $iblockId = 36)
+function isBasicSheetProduct($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     if (!isSheetProduct(getPropVal($iblockId, $productId, 'SHIRINA_RASCHET'))) {
         return false;
@@ -733,7 +821,7 @@ function isBasicSheetProduct($productId, $iblockId = 36)
  * — «Только шт и 0,5 шт» (TOLKO_SHT_I_0_5_SHT)
  * — «Кратно 1м без наценки» (KRATNO_1M_BEZ_NATSENKI)
  */
-function basicSheetSkipsIncompletePieceSurcharge($productId, $iblockId = 36)
+function basicSheetSkipsIncompletePieceSurcharge($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     if (!isBasicSheetProduct($productId, $iblockId)) {
         return false;
@@ -747,7 +835,7 @@ function basicSheetSkipsIncompletePieceSurcharge($productId, $iblockId = 36)
 }
 
 /** @deprecated alias — то же, что basicSheetSkipsIncompletePieceSurcharge */
-function basicSheetSkipsAllPieceSurcharges($productId, $iblockId = 36)
+function basicSheetSkipsAllPieceSurcharges($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     return basicSheetSkipsIncompletePieceSurcharge($productId, $iblockId);
 }
@@ -970,7 +1058,7 @@ function analyzeBasicSheetCuttingPlan($planText, $productId = null)
 /**
  * Детальная разбивка металла/резки для листа (целые / резанные / неполная / резы).
  */
-function buildBasicSheetPositionBreakdown($productId, $quantity, $iblockId = 36, $planText = null)
+function buildBasicSheetPositionBreakdown($productId, $quantity, $iblockId = METPLUS_CATALOG_IBLOCK_ID, $planText = null)
 {
     $length = getLengthProduct($iblockId, $productId);
     $quantity = (float)$quantity;
@@ -1389,7 +1477,7 @@ function formatBasketSumMoney($value)
     return number_format(roundBasketMoneyTenths($value), 1, '.', ' ') . ' ₽';
 }
 
-function basicSheetQuantityNeedsPlus10($productId, $quantity, $iblockId = 36)
+function basicSheetQuantityNeedsPlus10($productId, $quantity, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     if (!isBasicSheetProduct($productId, $iblockId)) {
         return false;
@@ -1412,11 +1500,11 @@ function resolveBasketPieceSurchargeData(array $rowData)
     $productId = (int)($rowData['PRODUCT_ID'] ?? 0);
     $quantity = (float)($rowData['QUANTITY'] ?? 0);
 
-    if ($productId <= 0 || $quantity <= 0 || !isCustomPrice(36, $productId)) {
+    if ($productId <= 0 || $quantity <= 0 || !isCustomPrice(METPLUS_CATALOG_IBLOCK_ID, $productId)) {
         return null;
     }
 
-    $length = getLengthProduct(36, $productId);
+    $length = getLengthProduct(METPLUS_CATALOG_IBLOCK_ID, $productId);
     if ($length <= 0) {
         return null;
     }
@@ -1510,7 +1598,7 @@ function resolveBasketSurchargePercent(array $rowData)
 function applyBasketCustomPriceDisplay(array &$rowData)
 {
     $productId = (int)($rowData['PRODUCT_ID'] ?? 0);
-    if ($productId <= 0 || !isCustomPrice(36, $productId)) {
+    if ($productId <= 0 || !isCustomPrice(METPLUS_CATALOG_IBLOCK_ID, $productId)) {
         return;
     }
 
@@ -1527,7 +1615,7 @@ function applyBasketCustomPriceDisplay(array &$rowData)
         $planText = !empty($rowData['CUTTING_ENABLED'])
             ? (string)($rowData['CUTTING_PLAN_TEXT'] ?? '')
             : '';
-        $breakdown = buildBasicSheetPositionBreakdown($productId, $quantity, 36, $planText);
+        $breakdown = buildBasicSheetPositionBreakdown($productId, $quantity, METPLUS_CATALOG_IBLOCK_ID, $planText);
         if ($breakdown) {
             $blended = (float)$breakdown['BLENDED_PRICE']; // ₽/пог.м
             $cutsFee = (float)($breakdown['CUTS_FEE'] ?? 0);
@@ -1718,7 +1806,7 @@ function formatBasketQtyNumber($value, $decimals = 2)
  * Товар без Длина_Расчет и без ширины (мотки и т.п.):
  * в корзине QUANTITY = штуки, колонка м/м² не используется.
  */
-function isNoLengthBasketProduct($productId, $iblockId = 36)
+function isNoLengthBasketProduct($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     $productId = (int)$productId;
     if ($productId <= 0) {
@@ -1738,7 +1826,7 @@ function isNoLengthBasketProduct($productId, $iblockId = 36)
 
 function getBasketItemQuantityDisplay($productId, $metersQuantity)
 {
-    $iblockId = 36;
+    $iblockId = METPLUS_CATALOG_IBLOCK_ID;
     $metersQty = (float)$metersQuantity;
     $lengthPerPiece = floatval(getPropVal($iblockId, $productId, 'DLINA_RASCHET'));
     $weightPerMeter = getProductWeightPerMeterKg($productId, $iblockId);
@@ -1816,7 +1904,7 @@ function getBasketItemQuantityDisplay($productId, $metersQuantity)
 
 function getSquareMeterSurchargePercent($sectionCode)
 {
-    if ($sectionCode === 'list_g_k') {
+    if (isSquareMeterSection($sectionCode)) {
         return 10;
     }
 
