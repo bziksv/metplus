@@ -67,6 +67,9 @@ foreach ($this->basketItems as $row)
         'NO_CUT_PIECE' => false,
         'HALF_PIECES' => false,
         'NO_SURCHARGE_1M' => false,
+        'WHOLE_PIECE_METERS' => false,
+        'BULK_WEIGHT_SALE' => false,
+        'MIN_BULK_WEIGHT' => '',
         'SKIP_SHEET_SURCHARGE' => false,
         'NO_LENGTH_PRODUCT' => false,
         'BASIC_SHEET' => false,
@@ -96,6 +99,9 @@ foreach ($this->basketItems as $row)
         $rowData['NO_CUT_PIECE'] = $noCutPiece;
         $rowData['HALF_PIECES'] = $halfPieces;
         $rowData['NO_SURCHARGE_1M'] = $noSurcharge1m;
+        $rowData['MIN_BULK_WEIGHT'] = getProductMinBulkWeightKgById($row['PRODUCT_ID'], METPLUS_CATALOG_IBLOCK_ID);
+        $rowData['WHOLE_PIECE_METERS'] = productRequiresWholePieceMeters($row['PRODUCT_ID'], METPLUS_CATALOG_IBLOCK_ID);
+        $rowData['BULK_WEIGHT_SALE'] = $rowData['MIN_BULK_WEIGHT'] !== null;
         $rowData['BASKET_WIDTH'] = floatval(getPropVal(METPLUS_CATALOG_IBLOCK_ID, $row['PRODUCT_ID'], 'SHIRINA_RASCHET'));
         $rowData['IS_SHEET'] = isSheetProduct($rowData['BASKET_WIDTH']);
         $rowData['NO_LENGTH_PRODUCT'] = isNoLengthBasketProduct($row['PRODUCT_ID'], METPLUS_CATALOG_IBLOCK_ID);

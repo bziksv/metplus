@@ -37,6 +37,27 @@ function snapBasketItemOnlyPiecesQuantity($basketItem)
     return true;
 }
 
+function snapBasketItemShtMVesQuantity($basketItem)
+{
+    $productId = (int)$basketItem->getProductId();
+    if ($productId <= 0) {
+        return false;
+    }
+
+    if (!productRequiresWholePieceMeters($productId, METPLUS_CATALOG_IBLOCK_ID)) {
+        return false;
+    }
+
+    $qty = (float)$basketItem->getQuantity();
+    $snapped = snapShtMVesMetersQuantity($productId, $qty, METPLUS_CATALOG_IBLOCK_ID);
+    if (abs($snapped - $qty) <= 0.0001) {
+        return false;
+    }
+
+    $basketItem->setField('QUANTITY', $snapped);
+    return true;
+}
+
 function snapBasketItemHalfPiecesQuantity($basketItem)
 {
     $productId = (int)$basketItem->getProductId();
@@ -89,7 +110,11 @@ function normalizeCurrentBasketOnlyPiecesQuantities()
 
     $changed = false;
     foreach ($basket as $basketItem) {
-        if (snapBasketItemOnlyPiecesQuantity($basketItem) || snapBasketItemHalfPiecesQuantity($basketItem)) {
+        if (
+            snapBasketItemOnlyPiecesQuantity($basketItem)
+            || snapBasketItemHalfPiecesQuantity($basketItem)
+            || snapBasketItemShtMVesQuantity($basketItem)
+        ) {
             $changed = true;
         }
     }
@@ -112,5 +137,6 @@ function OnSaleBasketBeforeSavedHandler(Event $event)
 
         snapBasketItemOnlyPiecesQuantity($basketItem);
         snapBasketItemHalfPiecesQuantity($basketItem);
+        snapBasketItemShtMVesQuantity($basketItem);
     }
 }

@@ -1106,6 +1106,18 @@ jQuery(document).ready(function($) {
     return $row.data('no-surcharge-1m') == 1 && !isHalfPiecesRow($row);
   }
 
+  function isWholePieceMetersRow($row) {
+    return $row.data('whole-piece-meters') == 1 && !isOnlyPiecesRow($row) && !isHalfPiecesRow($row);
+  }
+
+  function snapWholePiecesValue(pieces) {
+    pieces = parseFloat(pieces);
+    if (isNaN(pieces) || pieces <= 0) {
+      return 1;
+    }
+    return Math.max(1, Math.round(pieces));
+  }
+
   function isBasicSheetRow($row) {
     return $row.data('basic-sheet') == 1;
   }
@@ -1305,7 +1317,10 @@ jQuery(document).ready(function($) {
       $weight.closest('.product-table_field').removeClass('product-table_field--restricted product-table_field--synced');
       setFieldRestricted($meters, lockMeters);
       setFieldRestricted($pieces, false);
-      $pieces.attr({min: lockMeters ? 1 : 0.1, step: lockMeters ? '1' : '0.1'});
+      $pieces.attr({
+        min: lockMeters ? 1 : (isWholePieceMetersRow($row) ? 0.001 : 0.1),
+        step: lockMeters ? '1' : (isWholePieceMetersRow($row) ? '0.001' : '0.1')
+      });
       $row.find('.product-table_cell-weight').removeClass('product-table_cell--locked');
       $row.find('[name="meters"]').closest('td').toggleClass('product-table_cell--locked', lockMeters);
       $row.find('[name="pieces"]').closest('td').removeClass('product-table_cell--locked');
@@ -1318,7 +1333,10 @@ jQuery(document).ready(function($) {
     $weight.closest('.product-table_field').addClass('product-table_field--synced').removeClass('product-table_field--restricted');
     setFieldRestricted($meters, lockMeters);
     setFieldRestricted($pieces, false);
-    $pieces.attr({min: lockMeters ? 1 : 0.1, step: lockMeters ? '1' : '0.1'});
+    $pieces.attr({
+      min: (lockMeters || isWholePieceMetersRow($row)) ? 1 : 0.1,
+      step: (lockMeters || isWholePieceMetersRow($row)) ? '1' : '0.1'
+    });
     $row.find('.product-table_cell-weight').removeClass('product-table_cell--locked');
     $row.find('[name="meters"]').closest('td').toggleClass('product-table_cell--locked', lockMeters);
     $row.find('[name="pieces"]').closest('td').removeClass('product-table_cell--locked');
@@ -1361,6 +1379,12 @@ jQuery(document).ready(function($) {
   }
 
   function snapMetersForRow(meters, $row) {
+    if (isWholePieceMetersRow($row)) {
+      let metersInOnePiece = parseFloat($row.data('length')) || 0;
+      if (metersInOnePiece > 0) {
+        return snapWholePiecesValue(meters / metersInOnePiece) * metersInOnePiece;
+      }
+    }
     if (isNoSurcharge1mRow($row) && !isBasicSheetRow($row) && !isOnlyPiecesRow($row)) {
       return snapMetersWhole(meters);
     }
@@ -1376,6 +1400,10 @@ jQuery(document).ready(function($) {
   }
 
   function formatMetersDisplayForRow(meters, $row) {
+    if (isWholePieceMetersRow($row) && getOrderMode($row) !== 'bulk') {
+      meters = snapMetersForRow(meters, $row);
+      return Math.abs(meters - Math.round(meters)) < 1e-6 ? String(Math.round(meters)) : formatQty(meters, 3);
+    }
     if (isNoSurcharge1mRow($row) && !isBasicSheetRow($row) && !isOnlyPiecesRow($row)) {
       return String(snapMetersWhole(meters));
     }
@@ -1396,13 +1424,21 @@ jQuery(document).ready(function($) {
     let pieces;
     if (isOnlyPiecesRow($row)) {
       pieces = normalizePiecesValue($piecesInput);
+    } else if (isWholePieceMetersRow($row)) {
+      pieces = parseFloat(String($piecesInput.val()).replace(',', '.')) || 0;
+      if (getOrderMode($row) !== 'bulk') {
+        pieces = snapWholePiecesValue(pieces);
+        $piecesInput.val(String(pieces));
+      }
     } else {
       pieces = snapPiecesTenth($piecesInput.val());
       $piecesInput.val(formatPiecesDisplay(pieces));
     }
     let metersInOnePiece = parseFloat($row.data('length')) || getMetersInOnePiece($piecesInput);
     let weightPerMeter = getWeightPerMeter($row);
-    let meters = snapMetersForRow(pieces * metersInOnePiece, $row);
+    let meters = (isWholePieceMetersRow($row) && getOrderMode($row) === 'bulk')
+      ? (pieces * metersInOnePiece)
+      : snapMetersForRow(pieces * metersInOnePiece, $row);
     let kg = meters * weightPerMeter;
 
     $row.find('[name="meters"]').val(formatMetersDisplayForRow(meters, $row));
@@ -1426,12 +1462,24 @@ jQuery(document).ready(function($) {
 
     let metersInOnePiece = parseFloat($row.data('length')) || getMetersInOnePiece($row.find('[name="pieces"]'));
     let weightPerMeter = getWeightPerMeter($row);
-    let meters = snapMetersTenth($row.find('[name="meters"]').val());
-    let pieces = snapPiecesTenth(metersInOnePiece > 0 ? (meters / metersInOnePiece) : meters);
-    meters = snapMetersTenth(pieces * metersInOnePiece);
+    let meters;
+    let pieces;
+    if (isWholePieceMetersRow($row) && getOrderMode($row) !== 'bulk') {
+      meters = parseFloat(String($row.find('[name="meters"]').val()).replace(',', '.')) || 0;
+      pieces = snapWholePiecesValue(metersInOnePiece > 0 ? (meters / metersInOnePiece) : meters);
+      meters = pieces * metersInOnePiece;
+    } else {
+      meters = snapMetersTenth($row.find('[name="meters"]').val());
+      pieces = snapPiecesTenth(metersInOnePiece > 0 ? (meters / metersInOnePiece) : meters);
+      meters = snapMetersTenth(pieces * metersInOnePiece);
+    }
     let kg = meters * weightPerMeter;
 
-    $row.find('[name="meters"]').val(formatMetersDisplay(meters));
+    $row.find('[name="meters"]').val(
+      isWholePieceMetersRow($row)
+        ? (Math.abs(meters - Math.round(meters)) < 1e-6 ? String(Math.round(meters)) : formatQty(meters, 3))
+        : formatMetersDisplay(meters)
+    );
     $row.find('[name="pieces"]').val(formatPiecesDisplay(pieces));
 
     if (!isWeightFieldEditing($row)) {
@@ -1472,6 +1520,10 @@ jQuery(document).ready(function($) {
         kg = meters * weightPerMeter;
         $row.find('[name="weight_kg"]').val(formatQty(kg, 3));
       }
+    } else if (isWholePieceMetersRow($row)) {
+      // кг→м с пересчётом, без округления до 0,1 шт и без перезаписи введённого веса
+      meters = kg / weightPerMeter;
+      pieces = metersInOnePiece > 0 ? (meters / metersInOnePiece) : meters;
     } else {
       pieces = snapPiecesTenth(pieces);
       meters = snapMetersTenth(pieces * metersInOnePiece);
@@ -1481,8 +1533,14 @@ jQuery(document).ready(function($) {
       }
     }
 
-    $row.find('[name="meters"]').val(formatMetersDisplay(meters));
-    $row.find('[name="pieces"]').val(formatPiecesDisplay(pieces));
+    $row.find('[name="meters"]').val(
+      isWholePieceMetersRow($row) ? formatQty(meters, 3) : formatMetersDisplay(meters)
+    );
+    $row.find('[name="pieces"]').val(
+      isWholePieceMetersRow($row)
+        ? (Math.abs(pieces - Math.round(pieces)) < 0.001 ? String(Math.round(pieces)) : formatQty(pieces, 3))
+        : formatPiecesDisplay(pieces)
+    );
     setOrderMode($row, 'bulk');
   }
 
@@ -1542,6 +1600,10 @@ jQuery(document).ready(function($) {
 
       if (isNaN(pieces) || pieces <= 0) {
         return null;
+      }
+
+      if (isWholePieceMetersRow($row)) {
+        pieces = snapWholePiecesValue(pieces);
       }
 
       return pieces * metersInOnePiece;

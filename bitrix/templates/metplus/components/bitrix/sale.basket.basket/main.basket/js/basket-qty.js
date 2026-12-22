@@ -119,6 +119,24 @@
 		} else {
 			merged.FREE_CUTTING_1M = false;
 		}
+		if (String(row.getAttribute('data-whole-piece-meters') || '0') === '1') {
+			merged.WHOLE_PIECE_METERS = true;
+		} else {
+			merged.WHOLE_PIECE_METERS = false;
+		}
+		if (String(row.getAttribute('data-bulk-weight-sale') || '0') === '1') {
+			merged.BULK_WEIGHT_SALE = true;
+		} else {
+			merged.BULK_WEIGHT_SALE = false;
+		}
+		var minBulkWeight = parseFloat(row.getAttribute('data-min-bulk-weight') || '0');
+		if (minBulkWeight > 0) {
+			merged.MIN_BULK_WEIGHT = minBulkWeight;
+		}
+		var weightPerMeterAttr = parseFloat(row.getAttribute('data-weight-per-meter') || '0');
+		if (weightPerMeterAttr > 0) {
+			merged.BASKET_WEIGHT_PER_METER = weightPerMeterAttr;
+		}
 		if (String(row.getAttribute('data-basic-sheet') || '0') === '1') {
 			merged.BASIC_SHEET = true;
 		} else {
@@ -166,6 +184,27 @@
 	{
 		// «Только шт и 0,5 шт» — шаг 0.5 шт (в т.ч. листы с этим свойством)
 		return !!(itemData && itemData.HALF_PIECES && !isOnlyPiecesItem(itemData));
+	}
+
+	function isWholePieceMetersItem(itemData)
+	{
+		return !!(itemData && itemData.WHOLE_PIECE_METERS && !isOnlyPiecesItem(itemData) && !isHalfPiecesItem(itemData));
+	}
+
+	function isBulkWeightOrderQty(itemData, metersQty)
+	{
+		if (!itemData || !itemData.BULK_WEIGHT_SALE) {
+			return false;
+		}
+
+		var weightPerMeter = parseFloat(itemData.BASKET_WEIGHT_PER_METER) || 0;
+		var minBulk = parseFloat(itemData.MIN_BULK_WEIGHT) || 0;
+		metersQty = parseFloat(metersQty);
+		if (weightPerMeter <= 0 || minBulk <= 0 || isNaN(metersQty) || metersQty <= 0) {
+			return false;
+		}
+
+		return (metersQty * weightPerMeter) + 0.0001 >= minBulk;
 	}
 
 	function enrichItemDataById(itemData)
@@ -223,6 +262,18 @@
 			return Math.max(1, Math.ceil(pieces));
 		}
 
+		if (isWholePieceMetersItem(itemData)) {
+			pieces = parseFloat(pieces);
+			if (isNaN(pieces) || pieces <= 0) {
+				return 1;
+			}
+			var lengthPerPiece = parseFloat(itemData.BASKET_LENGTH_PER_PIECE) || 0;
+			if (lengthPerPiece > 0 && isBulkWeightOrderQty(itemData, pieces * lengthPerPiece)) {
+				return pieces;
+			}
+			return Math.max(1, Math.round(pieces));
+		}
+
 		if (pieces < 1) {
 			return 1;
 		}
@@ -247,6 +298,12 @@
 			return String(Math.max(1, Math.round(pieces)));
 		}
 
+		if (isWholePieceMetersItem(itemData)) {
+			return Math.abs(pieces - Math.round(pieces)) < 0.01
+				? String(Math.round(pieces))
+				: formatQtyNumber(pieces, 3);
+		}
+
 		if (isFreeMeterCuttingItem(itemData)) {
 			return Math.abs(pieces - Math.round(pieces)) < 0.01
 				? String(Math.round(pieces))
@@ -268,6 +325,7 @@
 			&& !isWholeSheetItem(itemData)
 			&& !isOnlyPiecesItem(itemData)
 			&& !isHalfPiecesItem(itemData)
+			&& !isWholePieceMetersItem(itemData)
 		);
 	}
 
@@ -306,6 +364,16 @@
 				? Math.max(1, Math.round(rawPieces))
 				: Math.max(1, Math.ceil(rawPieces));
 			return parseFloat((onlyPieces * lengthPerPiece).toFixed(5));
+		}
+
+		if (isWholePieceMetersItem(itemData) && lengthPerPiece > 0)
+		{
+			if (isBulkWeightOrderQty(itemData, metersQty))
+			{
+				return parseFloat(metersQty.toFixed(5));
+			}
+			var wholePieces = Math.max(1, Math.round(metersQty / lengthPerPiece));
+			return parseFloat((wholePieces * lengthPerPiece).toFixed(5));
 		}
 
 		if (isFreeMeterCuttingItem(itemData))
@@ -532,7 +600,7 @@
 				return;
 			}
 
-			if (!itemData.HALF_PIECES && !isBasicSheetWidthMeterItem(itemData) && !isWholeSheetItem(itemData) && !isOnlyPiecesItem(itemData) && !isHalfPiecesItem(itemData) && !isPipeMeterStepItem(itemData) && !isFreeMeterCuttingItem(itemData))
+			if (!itemData.HALF_PIECES && !isBasicSheetWidthMeterItem(itemData) && !isWholeSheetItem(itemData) && !isOnlyPiecesItem(itemData) && !isHalfPiecesItem(itemData) && !isPipeMeterStepItem(itemData) && !isFreeMeterCuttingItem(itemData) && !isWholePieceMetersItem(itemData))
 			{
 				return;
 			}
@@ -728,7 +796,7 @@
 			if (Math.abs(snapped - currentQty) < 0.0001)
 			{
 				var lengthPerPiece = parseFloat(itemData.BASKET_LENGTH_PER_PIECE) || 0;
-				var bump = (lengthPerPiece > 0 && (isWholeSheetItem(itemData) || isOnlyPiecesItem(itemData)))
+				var bump = (lengthPerPiece > 0 && (isWholeSheetItem(itemData) || isOnlyPiecesItem(itemData) || isWholePieceMetersItem(itemData)))
 					? lengthPerPiece
 					: ((lengthPerPiece > 0 && isHalfPiecesItem(itemData)) ? (lengthPerPiece * 0.5) : 1);
 				nextQty = parseFloat((currentQty + (deltaKg > 0 ? bump : -bump)).toFixed(5));

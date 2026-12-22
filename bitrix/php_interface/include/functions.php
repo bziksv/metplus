@@ -125,18 +125,13 @@ function getBaseCatalogPriceTypeId()
 }
 
 /**
- * Цена за кг = цена 1-1000 × Коэффициент_Расчет.
+ * Цена «1-1000» без коэффициента, ₽/кг из 1С.
  */
-function getProductPricePerKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
+function getProductBasePricePerKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
     $productId = (int)$productId;
     if ($productId <= 0) {
         return null;
-    }
-
-    $coefficient = (float)getPropVal($iblockId, $productId, 'KOEFFITSENT_RASCHET');
-    if ($coefficient <= 0) {
-        $coefficient = 1.0;
     }
 
     $baseRow = function_exists('fetchCatalogPriceRow')
@@ -148,11 +143,40 @@ function getProductPricePerKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
     }
 
     $basePrice = (float)($baseRow['PRICE'] ?? 0);
-    if ($basePrice <= 0) {
+
+    return $basePrice > 0 ? round($basePrice, 2) : null;
+}
+
+/**
+ * Цена за метр = цена 1-1000 × Коэффициент_Расчет.
+ */
+function getProductPricePerMeterCalc($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
+{
+    $basePrice = getProductBasePricePerKg($productId, $iblockId);
+    if ($basePrice === null) {
         return null;
     }
 
+    $coefficient = (float)getPropVal($iblockId, $productId, 'KOEFFITSENT_RASCHET');
+    if ($coefficient <= 0) {
+        $coefficient = 1.0;
+    }
+
     return round($basePrice * $coefficient, 2);
+}
+
+/**
+ * Цена за кг для витрины:
+ * — «_5/_6 шт, м, вес»: цена 1-1000 (как в таблице продажи);
+ * — остальные: 1-1000 × Коэффициент_Расчет.
+ */
+function getProductPricePerKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
+{
+    if (productHasShtMVesSale($productId, $iblockId)) {
+        return getProductBasePricePerKg($productId, $iblockId);
+    }
+
+    return getProductPricePerMeterCalc($productId, $iblockId);
 }
 
 function formatProductPricePerKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
@@ -597,6 +621,23 @@ function snapHalfPiecesMetersQuantity($metersQty, $lengthPerPiece)
     return round($pieces * $lengthPerPiece, 5);
 }
 
+/**
+ * «_5/_6»: метры кратно длине штуки, минимум 1 шт.
+ */
+function snapWholePieceMetersQuantity($metersQty, $lengthPerPiece)
+{
+    $metersQty = (float)$metersQty;
+    $lengthPerPiece = (float)$lengthPerPiece;
+
+    if ($lengthPerPiece <= 0) {
+        return max(1, round($metersQty));
+    }
+
+    $pieces = max(1, (int)round($metersQty / $lengthPerPiece));
+
+    return round($pieces * $lengthPerPiece, 5);
+}
+
 function isHalfPiecesProduct($value)
 {
     return isOnlyPiecesProduct($value);
@@ -638,7 +679,12 @@ function productAllowsFreeMeterCutting($productId, $iblockId = METPLUS_CATALOG_I
     }
 
     // «Кратно 1м без наценки» — без +20% за некратный метраж
-    return productHasKratno1mBezNatsenki($productId, $iblockId);
+    if (productHasKratno1mBezNatsenki($productId, $iblockId)) {
+        return true;
+    }
+
+    // «_5/_6 шт, м, вес» — группа круг/арматура/квадрат/шестигранник, без +20%
+    return productHasShtMVesSale($productId, $iblockId);
 }
 
 function getIncompletePieceFraction($quantity, $lengthPerPiece)
@@ -1753,6 +1799,75 @@ function getProductMinBulkWeightKg(array $properties)
     return $min;
 }
 
+function getProductMinBulkWeightKgById($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
+{
+    $productId = (int)$productId;
+    if ($productId <= 0) {
+        return null;
+    }
+
+    return getProductMinBulkWeightKg([
+        'SHT_M_VES_OT500_KG' => ['VALUE' => getPropVal($iblockId, $productId, 'SHT_M_VES_OT500_KG')],
+        'SHT_M_VES_OT_1000_KG' => ['VALUE' => getPropVal($iblockId, $productId, 'SHT_M_VES_OT_1000_KG')],
+    ]);
+}
+
+/** Свойства «_5/_6 Продажа шт, м, вес от 500/1000 кг». */
+function productHasShtMVesSale($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
+{
+    return getProductMinBulkWeightKgById($productId, $iblockId) !== null;
+}
+
+/**
+ * Метры только кратно штукам: _5/_6 без «только шт» и без «0,5 шт».
+ */
+function productRequiresWholePieceMeters($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
+{
+    if (!productHasShtMVesSale($productId, $iblockId)) {
+        return false;
+    }
+
+    if (isOnlyPiecesProduct(getPropVal($iblockId, $productId, 'TOLKO_SHT'))) {
+        return false;
+    }
+
+    if (isHalfPiecesProduct(getPropVal($iblockId, $productId, 'TOLKO_SHT_I_0_5_SHT'))) {
+        return false;
+    }
+
+    return true;
+}
+
+function productQuantityIsBulkWeightOrder($productId, $metersQty, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
+{
+    $min = getProductMinBulkWeightKgById($productId, $iblockId);
+    if ($min === null) {
+        return false;
+    }
+
+    $weightPerMeter = getProductWeightPerMeterKg($productId, $iblockId);
+    if ($weightPerMeter <= 0) {
+        return false;
+    }
+
+    return ((float)$metersQty * $weightPerMeter) + 0.0001 >= $min;
+}
+
+/**
+ * Ниже порога веса — кратно штукам; от порога — пересчёт кг→м без округления до штуки.
+ */
+function snapShtMVesMetersQuantity($productId, $metersQty, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
+{
+    $metersQty = (float)$metersQty;
+    $lengthPerPiece = (float)getPropVal($iblockId, $productId, 'DLINA_RASCHET');
+
+    if (productQuantityIsBulkWeightOrder($productId, $metersQty, $iblockId)) {
+        return round($metersQty, 5);
+    }
+
+    return snapWholePieceMetersQuantity($metersQty, $lengthPerPiece);
+}
+
 function getMinBulkWeightKg()
 {
     return 500;
@@ -1762,7 +1877,7 @@ function getWeightFrom500TipText($minBulkWeight = null)
 {
     $min = (int)($minBulkWeight ?? getMinBulkWeightKg());
 
-    return 'До ' . $min . ' кг — заказ штуками или метрами. От ' . $min . ' кг — можно указать вес с точностью до грамм.';
+    return 'До ' . $min . ' кг — заказ целыми штуками, метры кратно штукам. От ' . $min . ' кг — можно указать вес с точностью до грамм.';
 }
 
 function getWeightFrom500PiecesTipText($minBulkWeight = null)
@@ -1931,8 +2046,12 @@ function formatCatalogPriceHeaderHtml($priceName, $xmlId, $isSquareMeter, $secti
 
     if ($xmlId === 'PRICE_PER_KG') {
         $label = isPricePerTonSection($sectionCode) ? '₽ / тонна' : '₽ / кг';
+        $html = formatCatalogColumnHeaderHtml($label);
+        $formula = isPricePerTonSection($sectionCode)
+            ? '1-1000 × 1000'
+            : '1-1000 · для _5/_6; иначе 1-1000 × Коэф.';
 
-        return formatCatalogColumnHeaderHtml($label);
+        return $html . '<span class="product-table_th-formula">' . $formula . '</span>';
     }
 
     if ($xmlId === 'PER_METER') {
@@ -1944,7 +2063,9 @@ function formatCatalogPriceHeaderHtml($priceName, $xmlId, $isSquareMeter, $secti
             return formatCatalogColumnHeaderHtml('₽ / шт');
         }
 
-        return formatCatalogColumnHeaderHtml('₽ / м');
+        $html = formatCatalogColumnHeaderHtml('₽ / м');
+
+        return $html . '<span class="product-table_th-formula">1-1000 × Коэф.</span>';
     }
 
     if ($isPlusPrice) {

@@ -123,8 +123,9 @@ foreach ($arResult['ITEMS'] as &$arItem) {
     }
 
     $pricePerKg = getProductPricePerKg((int)$arItem['ID'], $iblockId);
+    $pricePerMeterCalc = getProductPricePerMeterCalc((int)$arItem['ID'], $iblockId);
     $arItem['PRICE_PER_KG'] = $pricePerKg;
-    // «₽ / тонна»: только 1-1000 × 1000; «₽ / кг»: 1-1000 × KOEFF
+    // «₽ / тонна»: только 1-1000 × 1000; «₽ / кг»: 1-1000 для _5/_6, иначе 1-1000 × KOEFF
     $priceForDisplay = isPricePerTonSection($arParams['SECTION_CODE'] ?? '')
         ? getProductPricePerTonDisplay((int)$arItem['ID'])
         : $pricePerKg;
@@ -138,18 +139,18 @@ foreach ($arResult['ITEMS'] as &$arItem) {
 
     // ₽/м (тип 17) иногда не создан после обмена 1С — считаем на лету: 1-1000 × KOEFF
     $pricePerMeterTypeId = 17;
-    if ($pricePerKg !== null) {
+    if ($pricePerMeterCalc !== null) {
         if (!isset($arItem['ITEM_ALL_PRICES'][0]['PRICES']) || !is_array($arItem['ITEM_ALL_PRICES'][0]['PRICES'])) {
             $arItem['ITEM_ALL_PRICES'][0]['PRICES'] = [];
         }
         $storedPerMeter = (float)($arItem['ITEM_ALL_PRICES'][0]['PRICES'][$pricePerMeterTypeId]['PRICE'] ?? 0);
         if ($storedPerMeter <= 0) {
             $printPerMeter = class_exists('CCurrencyLang')
-                ? CCurrencyLang::CurrencyFormat($pricePerKg, 'RUB', true)
-                : number_format($pricePerKg, 2, '.', ' ') . ' руб.';
+                ? CCurrencyLang::CurrencyFormat($pricePerMeterCalc, 'RUB', true)
+                : number_format($pricePerMeterCalc, 2, '.', ' ') . ' руб.';
             $arItem['ITEM_ALL_PRICES'][0]['PRICES'][$pricePerMeterTypeId] = [
-                'PRICE' => $pricePerKg,
-                'BASE_PRICE' => $pricePerKg,
+                'PRICE' => $pricePerMeterCalc,
+                'BASE_PRICE' => $pricePerMeterCalc,
                 'PRINT_PRICE' => $printPerMeter,
                 'PRINT_BASE_PRICE' => $printPerMeter,
                 'CURRENCY' => 'RUB',

@@ -85,6 +85,10 @@ if(count($arResult['ITEMS'])) :
             $sheetNoSurcharge = $basicSheet && ($halfPieces || $noSurcharge1m);
             $piecesStep = $onlyPieces || ($basicSheet && !$halfPieces) ? '1' : ($halfPieces ? '0.5' : '0.1');
             $piecesMin = $onlyPieces || ($basicSheet && !$halfPieces) ? '1' : ($halfPieces ? '0.5' : '0.1');
+            if (!empty($arItem['WEIGHT_FROM_BULK']) && !$onlyPieces && !$halfPieces && !$basicSheet) {
+                $piecesStep = '1';
+                $piecesMin = '1';
+            }
             $lockedTitle = 'Продажа только целыми штуками. Метры и ширина заданы производителем.';
             $basicSheetTip = $sheetNoSurcharge
                 ? getBasicSheetHalfPiecesCuttingTipText()
@@ -113,9 +117,14 @@ if(count($arResult['ITEMS'])) :
             }
             $metersStep = ($noSurcharge1m && !$halfPieces && !$onlyPieces && !$basicSheet) ? '1' : null;
             $metersMin = $metersStep ?: null;
+            if (!empty($arItem['WEIGHT_FROM_BULK']) && !$onlyPieces && !$halfPieces && !$basicSheet && $metersInPiece) {
+                $metersStep = (string)$metersInPiece;
+                $metersMin = (string)$metersInPiece;
+            }
             $weightFromBulk = !empty($arItem['WEIGHT_FROM_BULK']);
             $weightInputAllowed = $weightFromBulk && $weightPerMeter > 0;
             $minBulkWeight = (int)($arItem['MIN_BULK_WEIGHT'] ?? 0);
+            $wholePieceMeters = $weightFromBulk && !$onlyPieces && !$halfPieces && !$basicSheet;
             $weightFromBulkTip = $weightFromBulk ? getWeightFrom500TipText($minBulkWeight) : '';
             $bulkBadgeLabel = $weightFromBulk ? formatBulkWeightBadgeLabel($minBulkWeight) : '';
             $displayWeightKg = $initialWeightKg !== '' ? $initialWeightKg : '—';
@@ -128,7 +137,7 @@ if(count($arResult['ITEMS'])) :
                 ? round($sheetAreaPerPiece * 0.5, 3)
                 : 0;
         ?>
-        <tr data-price="<?=$arItem['RETAIL_PRICE']?>" data-length="<?=$metersInPiece?>" data-width="<?=$widthValue?>" data-only-pieces="<?=$onlyPieces ? '1' : '0'?>" data-half-pieces="<?=$halfPieces ? '1' : '0'?>" data-no-surcharge-1m="<?=$noSurcharge1m ? '1' : '0'?>" data-basic-sheet="<?=($basicSheet && !$halfPieces) ? '1' : '0'?>"<?=$onlyPieces ? ' class="product-table_row--only-pieces"' : ''?><?=$weightPerMeter > 0 ? ' data-weight-per-meter="' . htmlspecialcharsbx($weightPerMeter) . '"' : ''?><?=$weightInputAllowed ? ' data-weight-editable="1"' : ''?><?=$weightFromBulk ? ' data-weight-from-bulk="1" data-weight-from-500="1" data-min-bulk-weight="' . $minBulkWeight . '" data-weight-per-piece="' . htmlspecialcharsbx($weightPerPiece) . '" data-order-mode="pieces"' : ''?>>
+        <tr data-price="<?=$arItem['RETAIL_PRICE']?>" data-length="<?=$metersInPiece?>" data-width="<?=$widthValue?>" data-only-pieces="<?=$onlyPieces ? '1' : '0'?>" data-half-pieces="<?=$halfPieces ? '1' : '0'?>" data-no-surcharge-1m="<?=$noSurcharge1m ? '1' : '0'?>" data-basic-sheet="<?=($basicSheet && !$halfPieces) ? '1' : '0'?>" data-whole-piece-meters="<?=!empty($wholePieceMeters) ? '1' : '0'?>"<?=$onlyPieces ? ' class="product-table_row--only-pieces"' : ''?><?=$weightPerMeter > 0 ? ' data-weight-per-meter="' . htmlspecialcharsbx($weightPerMeter) . '"' : ''?><?=$weightInputAllowed ? ' data-weight-editable="1"' : ''?><?=$weightFromBulk ? ' data-weight-from-bulk="1" data-weight-from-500="1" data-min-bulk-weight="' . $minBulkWeight . '" data-weight-per-piece="' . htmlspecialcharsbx($weightPerPiece) . '" data-order-mode="pieces"' : ''?>>
             <td class="product-table_first-cell">
                 <button type="button" class="product-availability-marker" title="В наличии на складе." aria-label="В наличии на складе.">
                     <span class="product-availability-marker__tip" aria-hidden="true">В наличии на складе.</span>

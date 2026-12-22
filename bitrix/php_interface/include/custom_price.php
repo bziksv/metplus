@@ -157,7 +157,8 @@ function customBasketPriceTypeHandler($productId, $quantity = 1, $arUserGroups =
             );
         }
 
-        // Трубы/арматура без «0,5 шт»: не кратно полной штуке → вся позиция +20%
+        // Трубы без «0,5 шт»: не кратно полной штуке → вся позиция +20%.
+        // «_5/_6» и «кратно 1м» — без этой наценки.
         $meterStep = getPipeMeterSurchargeStepMeters($length);
         if (
             !$allowsFreeMeterCutting

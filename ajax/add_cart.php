@@ -33,6 +33,8 @@ if ($lengthPerPiece > 0) {
         $quantity = snapOnlyPiecesMetersQuantity($quantity, $lengthPerPiece);
     } elseif (isHalfPiecesProduct(getPropVal(METPLUS_CATALOG_IBLOCK_ID, $productId, 'TOLKO_SHT_I_0_5_SHT'))) {
         $quantity = snapHalfPiecesMetersQuantity($quantity, $lengthPerPiece);
+    } elseif (productRequiresWholePieceMeters($productId, METPLUS_CATALOG_IBLOCK_ID)) {
+        $quantity = snapShtMVesMetersQuantity($productId, $quantity, METPLUS_CATALOG_IBLOCK_ID);
     }
 }
 
