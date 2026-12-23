@@ -15,7 +15,7 @@
    
 
 
-<?php if (strpos($APPLICATION->GetCurPage(), '/catalog/') === 0): ?>
+<?php if (metplusIsCatalogPath($APPLICATION->GetCurPage())): ?>
     <script>
     (function () {
         var key = 'metplus_catalog_view';

@@ -280,6 +280,9 @@ if(count($arResult['ITEMS'])) :
                 </a>
             </td>
         </tr>
+        <tr class="product-table_debug">
+            <td colspan="99"><?=metplusCatalogDebugFormulaHtml((int)$arItem['ID'], (int)$arItem['IBLOCK_ID'], $arParams['SECTION_CODE'] ?? '')?></td>
+        </tr>
         <?php endforeach;?>
     </tbody>
 </table>

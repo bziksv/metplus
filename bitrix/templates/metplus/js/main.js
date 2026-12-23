@@ -985,7 +985,7 @@ jQuery(document).ready(function($) {
     var $input = $wrap.find('.product-table-smart-search__input');
     var $clear = $wrap.find('.product-table-smart-search__clear');
     var $meta = $wrap.find('.product-table-smart-search__meta');
-    var $rows = $table.find('tbody tr');
+    var $rows = $table.find('tbody tr').not('.product-table_debug');
     var total = $rows.length;
     var timer = null;
 
@@ -1014,7 +1014,7 @@ jQuery(document).ready(function($) {
       $clear.prop('hidden', !q);
       var visible = 0;
       if (!q) {
-        $rows.show();
+        $table.find('tbody tr').show();
         visible = total;
         $meta.text('');
         if (typeof window.syncProductNameColumnWidth === 'function') {
@@ -1029,6 +1029,7 @@ jQuery(document).ready(function($) {
           return hay.indexOf(token) !== -1;
         });
         $(this).toggle(ok);
+        $(this).next('.product-table_debug').toggle(ok);
         if (ok) {
           visible++;
         }

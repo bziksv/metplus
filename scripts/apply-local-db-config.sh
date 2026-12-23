@@ -92,5 +92,10 @@ file_put_contents(\$file, \"<?php\\n\\nreturn \" . \$export . \";\\n\");
 "
 fi
 
+# Защита «too many requests per second» (модуль statistic) мешает частым F5 при разработке
+mysql -h "$DB_HOST" -u "$DB_LOGIN" -p"$DB_PASSWORD" "$DB_NAME" -e \
+  "INSERT INTO b_option (MODULE_ID, NAME, VALUE) VALUES ('statistic','DEFENCE_ON','N') ON DUPLICATE KEY UPDATE VALUE='N';" \
+  2>/dev/null || echo "WARN: could not disable statistic DEFENCE_ON"
+
 echo "Local DB config applied (127.0.0.1 / $DB_NAME)"
 echo "Remote backup: $BACKUP_DIR/"

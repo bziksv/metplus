@@ -1,15 +1,20 @@
 <?php
 define("HIDE_SIDEBAR", true);
 require($_SERVER["DOCUMENT_ROOT"]."/bitrix/header.php");
-$APPLICATION->SetTitle("Каталог продукции Металлинвест Плюс");
-$IBLOCK_ID = metplusCatalogIblockId();
+$sefFolder = defined('METPLUS_SEF_FOLDER') ? METPLUS_SEF_FOLDER : '/catalog/';
+$catalogDir = defined('METPLUS_CATALOG_DIR') ? METPLUS_CATALOG_DIR : 'catalog';
+$IBLOCK_ID = ($catalogDir === 'catalog1') ? metplusOldCatalogIblockId() : metplusCatalogIblockId();
+$catalogTitle = ($catalogDir === 'catalog1')
+    ? 'Каталог 1 · iblock ' . $IBLOCK_ID
+    : 'Каталог продукции Металлинвест Плюс';
+$APPLICATION->SetTitle($catalogTitle);
 
 $link = explode('/', $APPLICATION->GetCurPage(false));
 TrimArr($link);
 $cat = array_shift($link);
 $code = array_pop($link);
 unset($link);
-if($code &&  $cat == "catalog"){
+if($code &&  $cat == $catalogDir){
     if($curSec = CIBlockSection::GetList([], Array('IBLOCK_ID' => $IBLOCK_ID, 'CODE' => $code), false, array('NAME','UF_TOP_PIC'))->GetNext())
         $background = CFile::GetPath($curSec['UF_TOP_PIC']);
 }
@@ -18,13 +23,13 @@ if($code &&  $cat == "catalog"){
 		<div class="inner-page_title-section" <? if($background): ?>style="background: url(<?=$background?>) no-repeat center top;" <? endif; ?> >
 			<div class="container">
                 <?
-                if($APPLICATION->GetCurPage(false) == "/catalog/"){
+                if($APPLICATION->GetCurPage(false) == $sefFolder){
                     $APPLICATION->IncludeComponent("bitrix:breadcrumb", "breadcrumb", Array("SITE_ID" => SITE_ID),
                         false
                     );
                 }
                 ?>
-				<h1><?=($curSec['NAME']) ? $curSec['NAME'] : "КАТАЛОГ ПРОДУКЦИИ";?></h1>
+				<h1><?=($curSec['NAME']) ? $curSec['NAME'] : (($catalogDir === 'catalog1') ? 'КАТАЛОГ 1' : 'КАТАЛОГ ПРОДУКЦИИ');?></h1>
 			</div>
 		</div>
 		<!-- end inner-page_title-section -->
@@ -43,7 +48,7 @@ if($code &&  $cat == "catalog"){
 		"PRODUCT_QUANTITY_VARIABLE" => "quantity",
 		"PRODUCT_PROPS_VARIABLE" => "prop",
 		"SEF_MODE" => "Y",
-		"SEF_FOLDER" => "/catalog/",
+		"SEF_FOLDER" => $sefFolder,
 		"AJAX_MODE" => "N",
 		"AJAX_OPTION_JUMP" => "N",
 		"AJAX_OPTION_STYLE" => "N",

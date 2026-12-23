@@ -4,9 +4,111 @@ if (!defined('METPLUS_CATALOG_IBLOCK_ID')) {
     define('METPLUS_CATALOG_IBLOCK_ID', 38);
 }
 
+if (!defined('METPLUS_OLD_CATALOG_IBLOCK_ID')) {
+    define('METPLUS_OLD_CATALOG_IBLOCK_ID', 36);
+}
+
+if (!defined('METPLUS_LEGACY_1C_IBLOCK_ID')) {
+    define('METPLUS_LEGACY_1C_IBLOCK_ID', 28);
+}
+
 function metplusCatalogIblockId()
 {
     return (int)METPLUS_CATALOG_IBLOCK_ID;
+}
+
+function metplusOldCatalogIblockId()
+{
+    return (int)METPLUS_OLD_CATALOG_IBLOCK_ID;
+}
+
+function metplusCatalogCurPage($page = null)
+{
+    if ($page !== null) {
+        return (string)$page;
+    }
+
+    global $APPLICATION;
+    if (is_object($APPLICATION)) {
+        return (string)$APPLICATION->GetCurPage(false);
+    }
+
+    return (string)($_SERVER['REQUEST_URI'] ?? '');
+}
+
+function metplusIsOldCatalogPath($page = null)
+{
+    return strpos(metplusCatalogCurPage($page), '/catalog1/') === 0;
+}
+
+function metplusIsCatalogPath($page = null)
+{
+    $page = metplusCatalogCurPage($page);
+
+    return strpos($page, '/catalog/') === 0 || strpos($page, '/catalog1/') === 0;
+}
+
+function metplusActiveCatalogIblockId()
+{
+    return metplusIsOldCatalogPath() ? metplusOldCatalogIblockId() : metplusCatalogIblockId();
+}
+
+function metplusActiveCatalogFolder()
+{
+    return metplusIsOldCatalogPath() ? '/catalog1/' : '/catalog/';
+}
+
+function metplusIsLegacyCatalogIblock($iblockId)
+{
+    return (int)$iblockId === (int)METPLUS_LEGACY_1C_IBLOCK_ID;
+}
+
+function metplusParseLegacyNumber($value)
+{
+    $normalized = str_replace(',', '.', trim((string)$value));
+    if ($normalized === '') {
+        return 0.0;
+    }
+
+    if (preg_match('/-?\d+(?:\.\d+)?/', $normalized, $match)) {
+        return (float)$match[0];
+    }
+
+    return 0.0;
+}
+
+function metplusBuildCatalogMenuLinks($catalogIblockId, $folder)
+{
+    $catalogIblockId = (int)$catalogIblockId;
+    $folder = '/' . trim((string)$folder, '/') . '/';
+    $links = [];
+
+    if ($catalogIblockId <= 0 || !CModule::IncludeModule('iblock')) {
+        return $links;
+    }
+
+    $arIBlock = CIBlock::GetArrayByID($catalogIblockId);
+    if (!is_array($arIBlock) || $arIBlock['ACTIVE'] !== 'Y') {
+        return $links;
+    }
+
+    if (defined('BX_COMP_MANAGED_CACHE')) {
+        $GLOBALS['CACHE_MANAGER']->RegisterTag('iblock_id_' . $catalogIblockId);
+    }
+
+    global $APPLICATION;
+    $links = $APPLICATION->IncludeComponent('prime:menu.sections', 'bootstrap_v4', [
+        'IS_SEF' => 'Y',
+        'SEF_BASE_URL' => '',
+        'SECTION_PAGE_URL' => '#SITE_DIR#' . ltrim($folder, '/') . '#SECTION_CODE#/',
+        'DETAIL_PAGE_URL' => '#SITE_DIR#' . ltrim($folder, '/') . '#SECTION_CODE#/#ELEMENT_CODE#/',
+        'IBLOCK_TYPE' => $arIBlock['IBLOCK_TYPE_ID'],
+        'IBLOCK_ID' => $catalogIblockId,
+        'DEPTH_LEVEL' => '3',
+        'CACHE_TYPE' => 'N',
+    ], false, ['HIDE_ICONS' => 'Y']);
+
+    return is_array($links) ? $links : [];
 }
 
 function metplusCatalogPropertyAlias($code)
@@ -103,7 +205,12 @@ function getPropVal($ID_BLOCK, $ID, $CODE)
 
 function getCoefficientProduct($ID_BLOCK, $ID)
 {
-    return floatval(getPropVal($ID_BLOCK, $ID, 'KOEFFITSENT_RASCHET'));
+    $coefficient = floatval(getPropVal($ID_BLOCK, $ID, 'KOEFFITSENT_RASCHET'));
+    if ($coefficient > 0 || !metplusIsLegacyCatalogIblock($ID_BLOCK)) {
+        return $coefficient;
+    }
+
+    return metplusParseLegacyNumber(getPropVal($ID_BLOCK, $ID, '_3_VESPMSAYT'));
 }
 
 /**
@@ -157,7 +264,7 @@ function getProductPricePerMeterCalc($productId, $iblockId = METPLUS_CATALOG_IBL
         return null;
     }
 
-    $coefficient = (float)getPropVal($iblockId, $productId, 'KOEFFITSENT_RASCHET');
+    $coefficient = (float)getCoefficientProduct($iblockId, $productId);
     if ($coefficient <= 0) {
         $coefficient = 1.0;
     }
@@ -172,7 +279,7 @@ function getProductPricePerMeterCalc($productId, $iblockId = METPLUS_CATALOG_IBL
  */
 function getProductPricePerKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
-    if (productHasShtMVesSale($productId, $iblockId)) {
+    if (metplusIsLegacyCatalogIblock($iblockId) || productHasShtMVesSale($productId, $iblockId)) {
         return getProductBasePricePerKg($productId, $iblockId);
     }
 
@@ -195,7 +302,17 @@ function formatProductPricePerKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_
 
 function getLengthProduct($ID_BLOCK, $ID)
 {
-    return floatval(getPropVal($ID_BLOCK, $ID, 'DLINA_RASCHET'));
+    $length = floatval(getPropVal($ID_BLOCK, $ID, 'DLINA_RASCHET'));
+    if ($length > 0 || !metplusIsLegacyCatalogIblock($ID_BLOCK)) {
+        return $length;
+    }
+
+    $length = metplusParseLegacyNumber(getPropVal($ID_BLOCK, $ID, '_8_SHT'));
+    if ($length > 0) {
+        return $length;
+    }
+
+    return metplusParseLegacyNumber(getPropVal($ID_BLOCK, $ID, '_4_DLINYSAYT'));
 }
 
 /**
@@ -223,6 +340,14 @@ function getWeightCalcFactor($value)
  */
 function getProductPieceWeightKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
+    if (metplusIsLegacyCatalogIblock($iblockId)) {
+        $weightPerMeter = metplusParseLegacyNumber(getPropVal($iblockId, $productId, '_3_VESPMSAYT'));
+        $length = getLengthProduct($iblockId, $productId);
+        if ($weightPerMeter > 0 && $length > 0) {
+            return round($weightPerMeter * $length, 6);
+        }
+    }
+
     $coeff = getWeightCalcFactor(getPropVal($iblockId, $productId, 'KOEFFITSENT_RASCHET'));
     $width = getWeightCalcFactor(getPropVal($iblockId, $productId, 'SHIRINA_RASCHET'));
     $length = getWeightCalcFactor(getPropVal($iblockId, $productId, 'DLINA_RASCHET'));
@@ -235,6 +360,13 @@ function getProductPieceWeightKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_
  */
 function getProductWeightPerMeterKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
+    if (metplusIsLegacyCatalogIblock($iblockId)) {
+        $weightPerMeter = metplusParseLegacyNumber(getPropVal($iblockId, $productId, '_3_VESPMSAYT'));
+        if ($weightPerMeter > 0) {
+            return round($weightPerMeter, 6);
+        }
+    }
+
     $pieceWeight = getProductPieceWeightKg($productId, $iblockId);
     $length = getWeightCalcFactor(getPropVal($iblockId, $productId, 'DLINA_RASCHET'));
 
@@ -2026,6 +2158,98 @@ function getSquareMeterSurchargePercent($sectionCode)
     return null;
 }
 
+function metplusDebugNumber($value)
+{
+    if ($value === null || $value === '') {
+        return '—';
+    }
+
+    $number = (float)str_replace(',', '.', (string)$value);
+    $text = number_format($number, 2, '.', ' ');
+
+    return rtrim(rtrim($text, '0'), '.');
+}
+
+/**
+ * Разбор цены товара для отладки каталога: данные из 1С, галочки и что на что умножается.
+ */
+function metplusCatalogDebugFormulaHtml($productId, $iblockId, $sectionCode = '')
+{
+    $productId = (int)$productId;
+    $iblockId = (int)$iblockId;
+    $h = static function ($text) {
+        return htmlspecialcharsbx((string)$text);
+    };
+    $n = 'metplusDebugNumber';
+
+    $base = fetchCatalogPriceRow($productId, getBaseCatalogPriceTypeId());
+    $perMeterRow = fetchCatalogPriceRow($productId, 17);
+    $plusRow = fetchCatalogPriceRow($productId, 18);
+    $basePrice = $base ? (float)$base['PRICE'] : null;
+    $koeffRaw = getPropVal($iblockId, $productId, 'KOEFFITSENT_RASCHET');
+    $koeff = (float)getCoefficientProduct($iblockId, $productId);
+    $length = getPropVal($iblockId, $productId, 'DLINA_RASCHET');
+    $width = getPropVal($iblockId, $productId, 'SHIRINA_RASCHET');
+
+    $flags = [
+        'KRATNO_1M_BEZ_NATSENKI' => 'Продажа кратно 1 м без наценки',
+        'LIST_KRATNO_1_5M' => 'Лист кратно 1,5 м',
+        'TOLKO_SHT' => 'Продажа только штуки',
+        'TOLKO_SHT_I_0_5_SHT' => 'Продажа только шт и 0,5 шт',
+        'SHT_M_VES_OT_1000_KG' => 'Продажа шт, м, вес от 1000 кг',
+        'SHT_M_VES_OT500_KG' => 'Продажа шт, м, вес от 500 кг',
+    ];
+    $flagParts = [];
+    foreach ($flags as $code => $label) {
+        $value = trim((string)getPropVal($iblockId, $productId, $code));
+        $on = $value !== '' && mb_strtolower($value) !== 'нет';
+        $flagParts[] = '<span class="product-table_debug-flag' . ($on ? ' is-on' : '') . '">'
+            . $h($label) . ': ' . ($on ? 'Да' : 'нет') . '</span>';
+    }
+
+    $has56 = productHasShtMVesSale($productId, $iblockId);
+    $koeffForCalc = $koeff > 0 ? $koeff : 1.0;
+    $perMeterCalc = $basePrice !== null ? round($basePrice * $koeffForCalc, 2) : null;
+    $perKg = getProductPricePerKg($productId, $iblockId);
+
+    $lines = [];
+    $lines[] = '<b>Из 1С:</b> цена «1-1000» = ' . $n($basePrice) . ' ₽'
+        . ' · Коэффициент_Расчет (вес 1 м, кг) = ' . ($koeffRaw === null || $koeffRaw === '' ? 'пусто → 1' : $n($koeffRaw))
+        . ' · Длина_Расчет = ' . $n($length) . ' м'
+        . ($width !== null && $width !== '' ? ' · Ширина_Расчет = ' . $n($width) . ' м' : '');
+    $lines[] = '<b>Галочки:</b> ' . implode(' ', $flagParts);
+
+    $meterLine = '<b>₽/м</b> = 1-1000 × Коэф = ' . $n($basePrice) . ' × ' . $n($koeffForCalc) . ' = <b>' . $n($perMeterCalc) . '</b>';
+    if ($perMeterRow) {
+        $meterLine .= ' · в базе PER_METER = ' . $n($perMeterRow['PRICE']);
+    }
+    $lines[] = $meterLine;
+
+    if (isPricePerTonSection($sectionCode)) {
+        $kgLine = '<b>₽/тонна</b> = 1-1000 × 1000 = ' . $n($basePrice) . ' × 1000 = <b>' . $n(getProductPricePerTonDisplay($productId)) . '</b>';
+    } elseif (metplusIsLegacyCatalogIblock($iblockId) || $has56) {
+        $kgLine = '<b>₽/кг</b>: стоит «Продажа шт, м, вес от 500 кг» или «от 1000 кг» → берём 1-1000 как есть = <b>' . $n($perKg) . '</b>';
+    } else {
+        $kgLine = '<b>₽/кг</b>: нет ни «Продажа шт, м, вес от 500 кг», ни «от 1000 кг» → 1-1000 × Коэф = ' . $n($basePrice) . ' × ' . $n($koeffForCalc) . ' = <b>' . $n($perKg) . '</b>';
+        if ($koeffForCalc > 1) {
+            $kgLine .= ' <span class="product-table_debug-warn">← это цена метра, а не кг</span>';
+        }
+    }
+    $lines[] = $kgLine;
+
+    $pieceWeight = getProductPieceWeightKg($productId, $iblockId);
+    $lines[] = '<b>Вес шт</b> = Коэф × Ширина × Длина = ' . $n($koeffForCalc) . ' × '
+        . ($width !== null && $width !== '' ? $n($width) : '1') . ' × ' . $n($length !== null && $length !== '' ? $length : 1)
+        . ' = <b>' . $n($pieceWeight) . ' кг</b>';
+
+    if ($plusRow) {
+        $lines[] = '<b>Цена +%</b> в базе PER_METER_PLUS20 = ' . $n($plusRow['PRICE']);
+    }
+
+    return '<div class="product-table_debug-id">ID ' . $productId . ' · iblock ' . $iblockId . '</div>'
+        . '<div>' . implode('</div><div>', $lines) . '</div>';
+}
+
 function formatCatalogColumnHeaderHtml($title, $unit = '')
 {
     $title = trim((string)$title);
@@ -2049,7 +2273,7 @@ function formatCatalogPriceHeaderHtml($priceName, $xmlId, $isSquareMeter, $secti
         $html = formatCatalogColumnHeaderHtml($label);
         $formula = isPricePerTonSection($sectionCode)
             ? '1-1000 × 1000'
-            : '1-1000 · для _5/_6; иначе 1-1000 × Коэф.';
+            : '1-1000, если «Продажа шт, м, вес от 500/1000 кг»; иначе 1-1000 × Коэф.';
 
         return $html . '<span class="product-table_th-formula">' . $formula . '</span>';
     }

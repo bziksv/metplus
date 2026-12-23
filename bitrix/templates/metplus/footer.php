@@ -196,7 +196,7 @@ global $USER;
 <link href="<?=SITE_TEMPLATE_PATH?>/css/custom.css?v=<?=filemtime($_SERVER['DOCUMENT_ROOT'] . SITE_TEMPLATE_PATH . '/css/custom.css')?>" rel="stylesheet" />
 <link href="<?=SITE_TEMPLATE_PATH?>/css/cart-views.css?v=<?=filemtime($_SERVER['DOCUMENT_ROOT'] . SITE_TEMPLATE_PATH . '/css/cart-views.css')?>" rel="stylesheet" />
 <link href="<?=SITE_TEMPLATE_PATH?>/css/cutting-wizard.css?v=<?=filemtime($_SERVER['DOCUMENT_ROOT'] . SITE_TEMPLATE_PATH . '/css/cutting-wizard.css')?>" rel="stylesheet" />
-<?php if (strpos($APPLICATION->GetCurPage(), '/catalog/') === 0): ?>
+<?php if (metplusIsCatalogPath($APPLICATION->GetCurPage())): ?>
 <link href="<?=SITE_TEMPLATE_PATH?>/css/catalog-views.css?v=<?=filemtime($_SERVER['DOCUMENT_ROOT'] . SITE_TEMPLATE_PATH . '/css/catalog-views.css')?>" rel="stylesheet" />
 <?php endif; ?>
 
@@ -207,7 +207,7 @@ global $USER;
 <script src="<?=SITE_TEMPLATE_PATH?>/libs/parallax.js"></script>
 <script src="<?=SITE_TEMPLATE_PATH?>/js/main.js?v=<?=filemtime($_SERVER['DOCUMENT_ROOT'] . SITE_TEMPLATE_PATH . '/js/main.js')?>"></script>
 <script src="<?=SITE_TEMPLATE_PATH?>/js/cart-view-switcher.js?v=<?=filemtime($_SERVER['DOCUMENT_ROOT'] . SITE_TEMPLATE_PATH . '/js/cart-view-switcher.js')?>"></script>
-<?php if (strpos($APPLICATION->GetCurPage(), '/catalog/') === 0): ?>
+<?php if (metplusIsCatalogPath($APPLICATION->GetCurPage())): ?>
 <script src="<?=SITE_TEMPLATE_PATH?>/js/catalog-view-switcher.js?v=<?=filemtime($_SERVER['DOCUMENT_ROOT'] . SITE_TEMPLATE_PATH . '/js/catalog-view-switcher.js')?>"></script>
 <?php endif; ?>
 

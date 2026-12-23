@@ -1219,6 +1219,46 @@ button.product-hint {
     line-height: 1.2;
 }
 
+.product-table tr.product-table_debug td {
+    background: #fffbea !important;
+    border-top: 1px dashed #e0c96b;
+    padding: 6px 12px 8px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #4a4a4a;
+    text-align: left;
+    white-space: normal;
+}
+
+.product-table_debug b {
+    color: #1d3f72;
+}
+
+.product-table_debug-id {
+    font-size: 11px;
+    color: #999;
+}
+
+.product-table_debug-flag {
+    display: inline-block;
+    margin: 0 6px 2px 0;
+    padding: 0 6px;
+    border-radius: 3px;
+    background: #eee;
+    color: #888;
+}
+
+.product-table_debug-flag.is-on {
+    background: #d8f0d8;
+    color: #1e6b1e;
+    font-weight: 600;
+}
+
+.product-table_debug-warn {
+    color: #c62828;
+    font-weight: 600;
+}
+
 .product-table th .product-table_th-formula {
     display: block;
     margin-top: 3px;
@@ -2847,6 +2887,12 @@ html[data-cart-view="original"] .basket-root--page .cutting-plan-notice {
 
 .head-nav .head-menu_item:last-child {
     flex: 0.85;
+}
+
+/* Подложка до левого края шапки — только у первого пункта, иначе перекрывает соседний каталог */
+.head-nav .head-menu_catalog-item ~ .head-menu_catalog-item > a:before,
+.head-nav .head-menu_catalog-item ~ .head-menu_catalog-item.active:before {
+    width: 100%;
 }
 
 /* База: left:150% (не fixed px из main @1390/1200), nudge-переменные */

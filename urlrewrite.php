@@ -80,6 +80,14 @@ $arUrlRewrite=array (
     'PATH' => '/articles/index.php',
     'SORT' => 100,
   ),
+  19 => 
+  array (
+    'CONDITION' => '#^/catalog1/#',
+    'RULE' => '',
+    'ID' => 'bitrix:catalog',
+    'PATH' => '/catalog1/index.php',
+    'SORT' => 90,
+  ),
   17 => 
   array (
     'CONDITION' => '#^/catalog/#',

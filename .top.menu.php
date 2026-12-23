@@ -1,11 +1,18 @@
 <?
 $aMenuLinks = Array(
 	Array(
-		"каталог", 
-		"catalog/", 
-		Array(), 
-		Array(), 
-		"" 
+		"каталог 1",
+		"catalog1/",
+		Array(),
+		Array(),
+		""
+	),
+	Array(
+		"каталог 2",
+		"catalog/",
+		Array(),
+		Array(),
+		""
 	),
 	Array(
 		"Прайс-лист", 
