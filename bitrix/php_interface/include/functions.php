@@ -2251,6 +2251,59 @@ function metplusCatalogDebugFormulaHtml($productId, $iblockId, $sectionCode = ''
 }
 
 /**
+ * Подсказка для отладки корзины: есть ли наценка и какое свойство 1С её снимает.
+ */
+function metplusBasketDebugSurchargeHint($productId, $iblockId, array $flagsOn, $length, $isSheet)
+{
+    $n = 'metplusDebugNumber';
+    $title = '<b>Наценка:</b> ';
+    $kratno = '«Продажа кратно 1 м без наценки»';
+    $half = '«Продажа только шт и 0,5 шт»';
+    $ves = '«Продажа шт, м, вес от 500 кг» или «от 1000 кг»';
+    $cutNote = isset($flagsOn['_7_POSHTUCHNYY_TOVAR_NE_REZHEM'])
+        ? ' Резка недоступна: стоит «Поштучный товар, не режем».'
+        : '';
+
+    if ($length <= 0) {
+        $html = 'нет — у товара нет длины, продаётся штуками по цене 1-1000.';
+
+        return '<div class="basket-debug__hint">' . $title . $html . $cutNote . '</div>';
+    }
+
+    if ($isSheet) {
+        if (isset($flagsOn['TOLKO_SHT'])) {
+            $html = 'нет — стоит «Продажа только штуки», лист продаётся только целым.';
+        } elseif (basicSheetSkipsIncompletePieceSurcharge($productId, $iblockId)) {
+            $html = 'нет +10% — стоит ' . (isset($flagsOn['KRATNO_1M_BEZ_NATSENKI']) ? $kratno : $half)
+                . '. Платятся только резы.';
+        } else {
+            $html = '<span class="basket-debug__warn">+10% на кусок листа и на резку на 3+ куска.</span> '
+                . 'Чтобы убрать — отметить в 1С ' . $kratno . ' или ' . $half
+                . '. Заказ останется кратно 1 м длины, резы будут платными.';
+        }
+
+        return '<div class="basket-debug__hint">' . $title . $html . $cutNote . '</div>';
+    }
+
+    if (isset($flagsOn['TOLKO_SHT'])) {
+        $html = 'нет — стоит «Продажа только штуки», продаётся только целыми штуками по ' . $n($length) . ' м.';
+    } elseif (productAllowsFreeMeterCutting($productId, $iblockId)) {
+        $reason = isset($flagsOn['KRATNO_1M_BEZ_NATSENKI']) ? $kratno
+            : (isset($flagsOn['TOLKO_SHT_I_0_5_SHT']) ? $half : $ves);
+        $html = 'нет +20% — стоит ' . $reason . '. За неполную штуку берётся только 1 рез.';
+    } else {
+        $html = '<span class="basket-debug__warn">+20% на всю позицию, если метраж не делится на ' . $n($length) . ' м.</span> '
+            . 'Чтобы убрать — отметить в 1С одно из:'
+            . '<br>— ' . $kratno . ': метры целыми (1, 2, 7…), любой метраж по цене за метр;'
+            . '<br>— ' . $half . ': шаг пол-штуки (' . $n($length / 2) . ' м, ' . $n($length) . ' м, ' . $n($length * 1.5) . ' м…);'
+            . '<br>— ' . $ves . ': метры только целыми штуками по ' . $n($length) . ' м, по весу — от 500/1000 кг, цена за кг = 1-1000.'
+            . '<br>Во всех случаях за неполную штуку берётся 1 рез.';
+    }
+
+    return '<div class="basket-debug__hint">' . $title . $html . $cutNote . '</div>';
+}
+
+/**
  * Разбор цены позиции корзины для отладки: по какой ветке считается и что на что умножается.
  */
 function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $planText = '')
@@ -2284,7 +2337,7 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
     foreach ($flagNames as $code => $label) {
         $value = trim((string)getPropVal($iblockId, $productId, $code));
         if ($value !== '' && mb_strtolower($value) !== 'нет') {
-            $flagsOn[] = '«' . $label . '»';
+            $flagsOn[$code] = '«' . $label . '»';
         }
     }
 
@@ -2361,6 +2414,8 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
             $lines[] = '<span class="basket-debug__muted">Резка по плану считается отдельно и добавляется к итогу корзины внизу.</span>';
         }
     }
+
+    $lines[] = metplusBasketDebugSurchargeHint($productId, $iblockId, $flagsOn, $length, $isSheet);
 
     $lines[] = '<span class="basket-debug__muted">Bitrix хранит: цена ' . $n($basketPrice) . ' ₽ за '
         . ($isSheet ? 'пог. м длины листа' : ($length > 0 ? 'м' : 'шт')) . ' × ' . $n($quantity) . ' = ' . $n($basketPrice * $quantity) . ' ₽</span>';

@@ -1245,6 +1245,19 @@ button.product-hint {
     color: #1d3f72;
 }
 
+.basket-debug .basket-debug__hint {
+    margin: 4px 0;
+    padding: 4px 8px;
+    border: 1px solid #f0d77a;
+    border-radius: 3px;
+    background: #fff3c4;
+}
+
+.basket-debug__warn {
+    color: #c62828;
+    font-weight: 600;
+}
+
 .basket-debug__id,
 .basket-debug__muted {
     font-size: 11px;
