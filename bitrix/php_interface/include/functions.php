@@ -2250,6 +2250,124 @@ function metplusCatalogDebugFormulaHtml($productId, $iblockId, $sectionCode = ''
         . '<div>' . implode('</div><div>', $lines) . '</div>';
 }
 
+/**
+ * Разбор цены позиции корзины для отладки: по какой ветке считается и что на что умножается.
+ */
+function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $planText = '')
+{
+    $productId = (int)$productId;
+    $quantity = (float)$quantity;
+    $basketPrice = (float)$basketPrice;
+    $iblockId = metplusCatalogIblockId();
+    $n = 'metplusDebugNumber';
+    $h = static function ($text) {
+        return htmlspecialcharsbx((string)$text);
+    };
+
+    $p16 = fetchCatalogPriceRow($productId, getBaseCatalogPriceTypeId());
+    $p17 = fetchCatalogPriceRow($productId, 17);
+    $p18 = fetchCatalogPriceRow($productId, 18);
+    $koeff = getPropVal($iblockId, $productId, 'KOEFFITSENT_RASCHET');
+    $length = (float)getLengthProduct($iblockId, $productId);
+    $width = getProductSheetWidthMeters($productId, $iblockId);
+    $isSheet = $width > 0;
+
+    $flagNames = [
+        'KRATNO_1M_BEZ_NATSENKI' => 'Продажа кратно 1 м без наценки',
+        'TOLKO_SHT' => 'Продажа только штуки',
+        'TOLKO_SHT_I_0_5_SHT' => 'Продажа только шт и 0,5 шт',
+        'SHT_M_VES_OT_1000_KG' => 'Продажа шт, м, вес от 1000 кг',
+        'SHT_M_VES_OT500_KG' => 'Продажа шт, м, вес от 500 кг',
+        '_7_POSHTUCHNYY_TOVAR_NE_REZHEM' => 'Поштучный товар, не режем',
+    ];
+    $flagsOn = [];
+    foreach ($flagNames as $code => $label) {
+        $value = trim((string)getPropVal($iblockId, $productId, $code));
+        if ($value !== '' && mb_strtolower($value) !== 'нет') {
+            $flagsOn[] = '«' . $label . '»';
+        }
+    }
+
+    $lines = [];
+    $lines[] = '<b>Из 1С:</b> 1-1000 = ' . $n($p16['PRICE'] ?? null) . ' ₽'
+        . ' · Коэффициент_Расчет = ' . ($koeff === null || $koeff === '' ? 'пусто' : $n($koeff))
+        . ' · Длина_Расчет = ' . ($length > 0 ? $n($length) . ' м' : 'пусто')
+        . ($isSheet ? ' · Ширина_Расчет = ' . $n($width) . ' м' : '')
+        . ' · Цена за ' . ($isSheet ? 'м²' : 'метр') . ' = ' . $n($p17['PRICE'] ?? null)
+        . ' · Цена +20% = ' . $n($p18['PRICE'] ?? null);
+    $lines[] = '<b>Свойства:</b> ' . ($flagsOn ? implode(', ', $flagsOn) : 'ничего не отмечено');
+
+    if (!isCustomPrice($iblockId, $productId)) {
+        $lines[] = '<b>Расчёт:</b> длины нет → продаём штуками по цене 1-1000: '
+            . $n($quantity) . ' шт × ' . $n($p16['PRICE'] ?? null) . ' = <b>' . $n($quantity * (float)($p16['PRICE'] ?? 0)) . ' ₽</b>';
+    } elseif ($isSheet && isBasicSheetProduct($productId, $iblockId)) {
+        $b = buildBasicSheetPositionBreakdown($productId, $quantity, $iblockId, (string)$planText);
+        if ($b) {
+            $m2 = static function ($meters) use ($width) {
+                return (float)$meters * $width;
+            };
+            $base = (float)$b['BASE_UNIT'] / $width;
+            $plus = (float)$b['SURCHARGE_UNIT'] / $width;
+            $fullArea = $length * $width;
+            $incompleteAtBase = max(0, $quantity - $b['UNCUT_METERS'] - $b['SIMPLE_METERS'] - $b['COMPLEX_METERS'] - $b['INCOMPLETE_METERS']);
+            $lines[] = '<b>Лист</b> ' . $n($width) . ' × ' . $n($length) . ' м = ' . $n($fullArea) . ' м² · в корзине '
+                . $n($m2($quantity)) . ' м² = ' . $n($length > 0 ? $quantity / $length : 0) . ' листа';
+            $parts = [];
+            if ($b['UNCUT_METERS'] > 0.0001) {
+                $parts[] = 'целые листы ' . $n($m2($b['UNCUT_METERS'])) . ' м² × ' . $n($base) . ' = ' . $n($m2($b['UNCUT_METERS']) * $base);
+            }
+            if ($b['SIMPLE_METERS'] > 0.0001) {
+                $parts[] = 'резанные пополам ' . $n($m2($b['SIMPLE_METERS'])) . ' м² × ' . $n($base) . ' = ' . $n($m2($b['SIMPLE_METERS']) * $base);
+            }
+            if ($b['COMPLEX_METERS'] > 0.0001) {
+                $unit = $b['HAS_SURCHARGE'] ? $plus : $base;
+                $parts[] = 'резанные на 3+ куска ' . $n($m2($b['COMPLEX_METERS'])) . ' м² × ' . $n($unit)
+                    . ($unit > $base ? ' (+10%)' : '') . ' = ' . $n($m2($b['COMPLEX_METERS']) * $unit);
+            }
+            if ($b['INCOMPLETE_METERS'] > 0.0001) {
+                $parts[] = 'кусок листа ' . $n($m2($b['INCOMPLETE_METERS'])) . ' м² × ' . $n($plus)
+                    . ' (+10%) = ' . $n($m2($b['INCOMPLETE_METERS']) * $plus);
+            }
+            if ($incompleteAtBase > 0.0001) {
+                $parts[] = 'кусок листа без наценки ' . $n($m2($incompleteAtBase)) . ' м² × ' . $n($base) . ' = ' . $n($m2($incompleteAtBase) * $base);
+            }
+            $lines[] = '<b>Металл:</b> ' . implode(' + ', $parts) . ' = <b>' . $n($b['METAL_SUM']) . ' ₽</b>';
+            $cutsCount = (int)($b['ANALYSIS']['totalCuts'] ?? 0) + ($b['INCOMPLETE_METERS'] + $incompleteAtBase > 0.0001 && empty($b['ANALYSIS']['hasIncompletePlan']) ? 1 : 0);
+            $lines[] = '<b>Резы:</b> ' . ($b['CUTS_FEE'] > 0.0001
+                ? $cutsCount . ' рез. = <b>' . $n($b['CUTS_FEE']) . ' ₽</b>' . ($b['INCOMPLETE_METERS'] + $incompleteAtBase > 0.0001 ? ' (кусок листа = 1 рез обязательно)' : '')
+                : 'нет');
+            $areaTotal = $m2($quantity);
+            $lines[] = '<b>Итого:</b> ' . $n($b['METAL_SUM']) . ' + ' . $n($b['CUTS_FEE']) . ' = <b>' . $n($b['GRAND_TOTAL']) . ' ₽</b>'
+                . ' → цена в колонке = ' . $n($b['GRAND_TOTAL']) . ' ÷ ' . $n($areaTotal) . ' м² = <b>' . $n($areaTotal > 0 ? $b['GRAND_TOTAL'] / $areaTotal : 0) . ' ₽/м²</b>';
+            $lines[] = '<span class="basket-debug__muted">Правило: целый лист — по цене за м²; кусок листа — +10% и 1 рез; '
+                . 'резка на 3+ куска — +10% на резанные листы. Без наценок, если стоит «Продажа только шт и 0,5 шт» или «Продажа кратно 1 м без наценки».</span>';
+        }
+    } else {
+        $baseUnit = $p17 ? (float)$p17['PRICE'] : (float)($p16['PRICE'] ?? 0) * (float)getCoefficientProduct($iblockId, $productId);
+        $unitName = $isSheet ? 'м²' : 'м';
+        $qtyShown = $isSheet ? $quantity * $width : $quantity;
+        $step = getPipeMeterSurchargeStepMeters($length);
+        $free = productAllowsFreeMeterCutting($productId, $iblockId);
+        if (!$free && quantityNeedsMeterSurcharge($quantity, $step)) {
+            $plusUnit = $p18 ? (float)$p18['PRICE'] : round($baseUnit * 1.2, 2);
+            $lines[] = '<b>Расчёт:</b> ' . $n($quantity) . ' м не делится на длину штуки ' . $n($length) . ' м → вся позиция по цене +20%: '
+                . $n($qtyShown) . ' ' . $unitName . ' × ' . $n($plusUnit) . ' = <b>' . $n($qtyShown * $plusUnit) . ' ₽</b>';
+        } else {
+            $why = $free ? 'наценки +20% нет (стоит одно из свойств продажи выше)' : 'метраж кратен длине штуки ' . $n($length) . ' м';
+            $lines[] = '<b>Расчёт:</b> ' . $why . ' → ' . $n($qtyShown) . ' ' . $unitName . ' × ' . $n($baseUnit)
+                . ' = <b>' . $n($qtyShown * $baseUnit) . ' ₽</b>';
+        }
+        if (trim((string)$planText) !== '') {
+            $lines[] = '<span class="basket-debug__muted">Резка по плану считается отдельно и добавляется к итогу корзины внизу.</span>';
+        }
+    }
+
+    $lines[] = '<span class="basket-debug__muted">Bitrix хранит: цена ' . $n($basketPrice) . ' ₽ за '
+        . ($isSheet ? 'пог. м длины листа' : ($length > 0 ? 'м' : 'шт')) . ' × ' . $n($quantity) . ' = ' . $n($basketPrice * $quantity) . ' ₽</span>';
+
+    return '<div class="basket-debug__id">ID ' . $h($productId) . '</div><div>' . implode('</div><div>', $lines) . '</div>';
+}
+
 function formatCatalogColumnHeaderHtml($title, $unit = '')
 {
     $title = trim((string)$title);

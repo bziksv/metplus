@@ -280,6 +280,15 @@ foreach ($this->basketItems as $row)
 
     applyBasketCustomPriceDisplay($rowData);
 
+    $rowData['DEBUG_FORMULA_HTML'] = $row['PRODUCT_ID'] > 0
+        ? metplusBasketDebugFormulaHtml(
+            (int)$row['PRODUCT_ID'],
+            (float)$row['QUANTITY'],
+            (float)$row['PRICE'],
+            !empty($rowData['CUTTING_ENABLED']) ? $rowData['CUTTING_PLAN_TEXT'] : ''
+        )
+        : '';
+
 	// show price including ratio
 	if ($rowData['MEASURE_RATIO'] != 1)
 	{

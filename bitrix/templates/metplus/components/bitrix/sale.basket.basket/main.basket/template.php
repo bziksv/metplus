@@ -1536,6 +1536,18 @@ if (empty($arResult['ERROR_MESSAGE']))
                         $item.after(this);
                     }
                 });
+                $('.basket-debug-row').each(function() {
+                    var $item = $('#basket-item-' + $(this).data('id'));
+                    if (!$item.length) {
+                        $(this).remove();
+                        return;
+                    }
+                    var $anchor = $item.next('[data-entity="cutting-plan-row"]');
+                    $anchor = $anchor.length ? $anchor : $item;
+                    if ($anchor.next()[0] !== this) {
+                        $anchor.after(this);
+                    }
+                });
             }
 
             function clearCuttingUiForItem(id) {
@@ -1566,11 +1578,19 @@ if (empty($arResult['ERROR_MESSAGE']))
                 } catch (e) {}
             }
 
+            function removeDebugRowForItem(id) {
+                var debugRow = document.getElementById('basket-item-' + id + '-debug');
+                if (debugRow && debugRow.parentNode) {
+                    debugRow.parentNode.removeChild(debugRow);
+                }
+            }
+
             function removeCuttingRowForItem(id) {
                 var cut = document.getElementById('basket-item-' + id + '-cutting');
                 if (cut && cut.parentNode) {
                     cut.parentNode.removeChild(cut);
                 }
+                removeDebugRowForItem(id);
                 clearCuttingUiForItem(id);
             }
 
@@ -2248,6 +2268,7 @@ if (empty($arResult['ERROR_MESSAGE']))
                         livePlanText = String(buildPlanText($oldPlan) || '').trim();
                         oldCut.parentNode.removeChild(oldCut);
                     }
+                    removeDebugRowForItem(itemId);
                     originalRedraw.apply(this, arguments);
                     attachCuttingRows();
                     var $plan = $('#basket-item-' + itemId + '-cutting').find('[data-entity="cutting-plan"]');

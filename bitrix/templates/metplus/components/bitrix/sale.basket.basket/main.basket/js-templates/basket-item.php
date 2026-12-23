@@ -159,6 +159,11 @@ use Bitrix\Main\Localization\Loc;
 
 		{{/SHOW_RESTORE}}
 	</tr>
+    {{#DEBUG_FORMULA_HTML}}
+    <tr class="basket-debug-row" id="basket-item-{{ID}}-debug" data-id="{{ID}}">
+        <td colspan="8" class="basket-debug">{{{DEBUG_FORMULA_HTML}}}</td>
+    </tr>
+    {{/DEBUG_FORMULA_HTML}}
 
     {{#IS_CUTTING}}
     <tr class="cutting-plan-row" id="basket-item-{{ID}}-cutting" data-entity="cutting-plan-row" data-id="{{ID}}" hidden>

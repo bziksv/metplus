@@ -1230,6 +1230,27 @@ button.product-hint {
     white-space: normal;
 }
 
+.basket-debug-row td.basket-debug {
+    background: #fffbea;
+    border-top: 1px dashed #e0c96b;
+    padding: 6px 12px 8px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #4a4a4a;
+    text-align: left;
+    white-space: normal;
+}
+
+.basket-debug b {
+    color: #1d3f72;
+}
+
+.basket-debug__id,
+.basket-debug__muted {
+    font-size: 11px;
+    color: #999;
+}
+
 .product-table_debug b {
     color: #1d3f72;
 }
