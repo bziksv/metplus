@@ -1253,6 +1253,45 @@ button.product-hint {
     background: #fff3c4;
 }
 
+.basket-debug__ctls {
+    margin: 6px 0;
+}
+
+.basket-debug__ctl-title {
+    margin-top: 6px;
+    color: #1d3f72;
+    font-weight: 700;
+}
+
+.basket-debug__ctl {
+    display: grid;
+    grid-template-columns: 230px 70px 1fr;
+    gap: 0 10px;
+    padding: 2px 6px;
+    border-bottom: 1px solid #f0e6bf;
+    font-weight: 400;
+}
+
+.basket-debug__ctl.is-on {
+    background: #e3f4e3;
+}
+
+.basket-debug__ctl.is-on .basket-debug__ctl-name,
+.basket-debug__ctl.is-on .basket-debug__ctl-value {
+    color: #1e6b1e;
+    font-weight: 700;
+}
+
+@media (max-width: 760px) {
+    .basket-debug__ctl {
+        grid-template-columns: 1fr auto;
+    }
+
+    .basket-debug__ctl > span:last-child {
+        grid-column: 1 / -1;
+    }
+}
+
 .basket-debug__warn {
     color: #c62828;
     font-weight: 600;

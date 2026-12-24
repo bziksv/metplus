@@ -2251,56 +2251,138 @@ function metplusCatalogDebugFormulaHtml($productId, $iblockId, $sectionCode = ''
 }
 
 /**
- * Подсказка для отладки корзины: есть ли наценка и какое свойство 1С её снимает.
+ * Как сейчас можно заказывать товар в корзине. Порядок проверок тот же, что в basket_update.php и basket-qty.js.
  */
-function metplusBasketDebugSurchargeHint($productId, $iblockId, array $flagsOn, $length, $isSheet)
+function metplusBasketDebugOrderMode(array $flagsOn, $length, $isSheet)
+{
+    if ($length <= 0) {
+        return 'no_length';
+    }
+    if (isset($flagsOn['TOLKO_SHT'])) {
+        return 'whole';
+    }
+    if (isset($flagsOn['TOLKO_SHT_I_0_5_SHT'])) {
+        return 'half';
+    }
+    if (isset($flagsOn['SHT_M_VES_OT500_KG']) || isset($flagsOn['SHT_M_VES_OT_1000_KG'])) {
+        return 'bulk';
+    }
+    if (isset($flagsOn['KRATNO_1M_BEZ_NATSENKI'])) {
+        return 'meter';
+    }
+
+    return $isSheet ? 'sheet' : 'default';
+}
+
+/**
+ * Подсказка для отладки корзины: шаг заказа, наценка и что отметить в 1С, чтобы её убрать.
+ */
+function metplusBasketDebugSurchargeHint($productId, $iblockId, array $flagsOn, $length, $width, $quantity, $baseUnit)
 {
     $n = 'metplusDebugNumber';
-    $title = '<b>Наценка:</b> ';
+    $isSheet = $width > 0;
+    $mode = metplusBasketDebugOrderMode($flagsOn, $length, $isSheet);
+    $piece = $isSheet ? 'лист' : 'штука';
+    $minBulk = (int)getProductMinBulkWeightKgById($productId, $iblockId);
     $kratno = '«Продажа кратно 1 м без наценки»';
-    $half = '«Продажа только шт и 0,5 шт»';
-    $ves = '«Продажа шт, м, вес от 500 кг» или «от 1000 кг»';
-    $cutNote = isset($flagsOn['_7_POSHTUCHNYY_TOVAR_NE_REZHEM'])
-        ? ' Резка недоступна: стоит «Поштучный товар, не режем».'
-        : '';
 
-    if ($length <= 0) {
-        $html = 'нет — у товара нет длины, продаётся штуками по цене 1-1000.';
+    $order = [
+        'no_length' => 'только целыми штуками — в 1С не заполнена Длина_Расчет',
+        'whole' => 'только целыми: 1 ' . $piece . ' = ' . $n($length) . ' м',
+        'half' => 'с шагом 0,5 шт = ' . $n($length / 2) . ' м',
+        'bulk' => 'до ' . $minBulk . ' кг — только целыми (1 ' . $piece . ' = ' . $n($length) . ' м), от ' . $minBulk . ' кг — '
+            . ($isSheet ? 'кратно 1 м длины' : 'любой вес'),
+        'meter' => $isSheet ? 'кратно 1 м длины листа' : 'целыми метрами (1, 2, 3 и так далее)',
+        'sheet' => 'кратно 1 м длины листа',
+        'default' => 'кнопками по 1 м, вручную — до 0,1 м',
+    ];
 
-        return '<div class="basket-debug__hint">' . $title . $html . $cutNote . '</div>';
-    }
-
-    if ($isSheet) {
-        if (isset($flagsOn['TOLKO_SHT'])) {
-            $html = 'нет — стоит «Продажа только штуки», лист продаётся только целым.';
-        } elseif (basicSheetSkipsIncompletePieceSurcharge($productId, $iblockId)) {
-            $html = 'нет +10% — стоит ' . (isset($flagsOn['KRATNO_1M_BEZ_NATSENKI']) ? $kratno : $half)
-                . '. Платятся только резы.';
-        } else {
-            $html = '<span class="basket-debug__warn">+10% на кусок листа и на резку на 3+ куска.</span> '
-                . 'Чтобы убрать — отметить в 1С ' . $kratno . ' или ' . $half
-                . '. Заказ останется кратно 1 м длины, резы будут платными.';
-        }
-
-        return '<div class="basket-debug__hint">' . $title . $html . $cutNote . '</div>';
-    }
-
-    if (isset($flagsOn['TOLKO_SHT'])) {
-        $html = 'нет — стоит «Продажа только штуки», продаётся только целыми штуками по ' . $n($length) . ' м.';
+    if ($mode === 'no_length' || $mode === 'whole') {
+        $surcharge = 'нет.';
+    } elseif ($isSheet) {
+        $surcharge = basicSheetSkipsIncompletePieceSurcharge($productId, $iblockId)
+            ? 'нет, платятся только резы.'
+            : '<span class="basket-debug__warn">+10% на кусок листа и на резку на 3+ куска.</span> Чтобы убрать — отметить в 1С ' . $kratno . '.';
     } elseif (productAllowsFreeMeterCutting($productId, $iblockId)) {
-        $reason = isset($flagsOn['KRATNO_1M_BEZ_NATSENKI']) ? $kratno
-            : (isset($flagsOn['TOLKO_SHT_I_0_5_SHT']) ? $half : $ves);
-        $html = 'нет +20% — стоит ' . $reason . '. За неполную штуку берётся только 1 рез.';
+        $surcharge = 'нет.';
     } else {
-        $html = '<span class="basket-debug__warn">+20% на всю позицию, если метраж не делится на ' . $n($length) . ' м.</span> '
-            . 'Чтобы убрать — отметить в 1С одно из:'
-            . '<br>— ' . $kratno . ': метры целыми (1, 2, 7…), любой метраж по цене за метр;'
-            . '<br>— ' . $half . ': шаг пол-штуки (' . $n($length / 2) . ' м, ' . $n($length) . ' м, ' . $n($length * 1.5) . ' м…);'
-            . '<br>— ' . $ves . ': метры только целыми штуками по ' . $n($length) . ' м, по весу — от 500/1000 кг, цена за кг = 1-1000.'
-            . '<br>Во всех случаях за неполную штуку берётся 1 рез.';
+        $surcharge = '<span class="basket-debug__warn">+20% на всю позицию, если метраж не делится на ' . $n($length) . ' м.</span>'
+            . ' Чтобы товар шёл по 1 метру без наценки — отметить в 1С ' . $kratno . '.';
+        if ($baseUnit > 0 && quantityNeedsMeterSurcharge($quantity, $length)) {
+            $meters = max(1, round($quantity));
+            $surcharge .= ' Тогда металл: ' . $n($meters) . ' м × ' . $n($baseUnit) . ' = <b>' . $n($meters * $baseUnit) . ' ₽</b>.';
+        }
     }
 
-    return '<div class="basket-debug__hint">' . $title . $html . $cutNote . '</div>';
+    return '<div class="basket-debug__hint"><b>Как можно заказать:</b> ' . $order[$mode] . '.<br><b>Наценка:</b> ' . $surcharge . '</div>';
+}
+
+/**
+ * Все свойства 1С, которые управляют позицией в корзине: что стоит сейчас и что меняет.
+ */
+function metplusBasketDebugControlsHtml($productId, $iblockId, array $flagsOn, $length, $width)
+{
+    $n = 'metplusDebugNumber';
+    $isSheet = $width > 0;
+    $mode = metplusBasketDebugOrderMode($flagsOn, $length, $isSheet);
+    $percent = $isSheet ? '+10%' : '+20%';
+    $pieces = $isSheet ? 'листами' : 'штуками';
+    $lengthText = $length > 0 ? ' по ' . $n($length) . ' м' : '';
+    $halfText = $length > 0 ? ' = ' . $n($length / 2) . ' м' : '';
+    $bulkText = static function ($min) use ($isSheet, $pieces, $lengthText) {
+        return 'До ' . $min . ' кг — целыми ' . $pieces . $lengthText . ', от ' . $min . ' кг — '
+            . ($isSheet ? 'кратно 1 м длины. Наценку +10% не убирает.' : 'любой вес. Без наценки +20%. Цена за кг в каталоге = 1-1000.');
+    };
+
+    // Какое свойство сейчас реально задаёт шаг заказа
+    $activeCodes = [
+        'whole' => ['TOLKO_SHT'],
+        'half' => ['TOLKO_SHT_I_0_5_SHT'],
+        'bulk' => [isset($flagsOn['SHT_M_VES_OT_1000_KG']) ? 'SHT_M_VES_OT_1000_KG' : 'SHT_M_VES_OT500_KG'],
+        'meter' => ['KRATNO_1M_BEZ_NATSENKI'],
+    ][$mode] ?? [];
+
+    $modes = [
+        'KRATNO_1M_BEZ_NATSENKI' => ['Продажа кратно 1 м без наценки', 'Заказ по 1 метру, без наценки ' . $percent . '. Неполная ' . ($isSheet ? 'часть листа' : 'штука') . ' = 1 рез.'],
+        'TOLKO_SHT' => ['Продажа только штуки', 'Только целыми ' . $pieces . $lengthText . '. Наценки нет.'],
+        'TOLKO_SHT_I_0_5_SHT' => ['Продажа только шт и 0,5 шт', 'Шаг пол-' . ($isSheet ? 'листа' : 'штуки') . $halfText . ', без наценки ' . $percent . '. По 1 метру заказать нельзя.'],
+        'SHT_M_VES_OT500_KG' => ['Продажа шт, м, вес от 500 кг', $bulkText(500)],
+        'SHT_M_VES_OT_1000_KG' => ['Продажа шт, м, вес от 1000 кг', $bulkText(1000)],
+    ];
+
+    $row = static function ($name, $value, $isOn, $text) {
+        return '<div class="basket-debug__ctl' . ($isOn ? ' is-on' : '') . '"><span class="basket-debug__ctl-name">' . $name
+            . '</span><span class="basket-debug__ctl-value">' . $value . '</span><span>' . $text . '</span></div>';
+    };
+
+    $html = '<div class="basket-debug__ctl-title">Как продаётся — отметить в 1С одно свойство</div>';
+    foreach ($modes as $code => [$name, $text]) {
+        $isOn = isset($flagsOn[$code]);
+        if ($isOn && $activeCodes && !in_array($code, $activeCodes, true)) {
+            $text .= ' <span class="basket-debug__warn">Шаг заказа сейчас задаёт ' . $flagsOn[$activeCodes[0]] . ' — оно главнее.</span>';
+        }
+        $html .= $row($name, $isOn ? 'Да' : 'нет', $isOn, $text);
+    }
+    $isOn = isset($flagsOn['LIST_KRATNO_1_5M']);
+    $html .= $row('Продажа лист кратно 1,5 м', $isOn ? 'Да' : 'нет', $isOn, '<span class="basket-debug__warn">Сайт пока не учитывает: отметка ничего не меняет.</span>');
+
+    $html .= '<div class="basket-debug__ctl-title">Резка</div>';
+    $isOn = isset($flagsOn['_7_POSHTUCHNYY_TOVAR_NE_REZHEM']);
+    $html .= $row('Поштучный товар, не режем', $isOn ? 'Да' : 'нет', $isOn, 'Убирает кнопку «Хочу порезку».');
+    foreach (['REZKA_GAZ_RASCHET' => ['Резка_Газ_Расчет', 'газовой'], 'REZKA_ABRAZIV_RASCHET' => ['Резка_Абразив_Расчет', 'абразивной']] as $code => [$name, $type]) {
+        $value = (float)getPropVal($iblockId, $productId, $code);
+        $html .= $row($name, $value > 0 ? $n($value) . ' ₽' : 'пусто', $value > 0, 'Цена одного реза ' . $type . ' резкой. Если обе цены пустые — резки нет.');
+    }
+
+    $html .= '<div class="basket-debug__ctl-title">Цена, размеры и вес</div>';
+    $price = fetchCatalogPriceRow($productId, getBaseCatalogPriceTypeId());
+    $koeff = (float)getCoefficientProduct($iblockId, $productId);
+    $html .= $row('Цена 1-1000', $price ? $n($price['PRICE']) . ' ₽' : 'пусто', (bool)$price, 'От неё считаются все цены.');
+    $html .= $row('Коэффициент_Расчет', $koeff > 0 ? $n($koeff) : 'пусто', $koeff > 0, 'Цена за ' . ($isSheet ? 'м²' : 'метр') . ' = 1-1000 × коэффициент. От него же считается вес. Пусто = 1.');
+    $html .= $row('Длина_Расчет', $length > 0 ? $n($length) . ' м' : 'пусто', $length > 0, 'Длина одной штуки. Пусто — продаётся только штуками по цене 1-1000.');
+    $html .= $row('Ширина_Расчет', $isSheet ? $n($width) . ' м' : 'пусто', $isSheet, 'Заполнена — товар считается листом: м² вместо метров, наценка +10% вместо +20%.');
+
+    return '<div class="basket-debug__ctls">' . $html . '</div>';
 }
 
 /**
@@ -2327,6 +2409,7 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
 
     $flagNames = [
         'KRATNO_1M_BEZ_NATSENKI' => 'Продажа кратно 1 м без наценки',
+        'LIST_KRATNO_1_5M' => 'Продажа лист кратно 1,5 м',
         'TOLKO_SHT' => 'Продажа только штуки',
         'TOLKO_SHT_I_0_5_SHT' => 'Продажа только шт и 0,5 шт',
         'SHT_M_VES_OT_1000_KG' => 'Продажа шт, м, вес от 1000 кг',
@@ -2335,8 +2418,7 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
     ];
     $flagsOn = [];
     foreach ($flagNames as $code => $label) {
-        $value = trim((string)getPropVal($iblockId, $productId, $code));
-        if ($value !== '' && mb_strtolower($value) !== 'нет') {
+        if (isOnlyPiecesProduct(getPropVal($iblockId, $productId, $code))) {
             $flagsOn[$code] = '«' . $label . '»';
         }
     }
@@ -2348,7 +2430,6 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
         . ($isSheet ? ' · Ширина_Расчет = ' . $n($width) . ' м' : '')
         . ' · Цена за ' . ($isSheet ? 'м²' : 'метр') . ' = ' . $n($p17['PRICE'] ?? null)
         . ' · Цена +20% = ' . $n($p18['PRICE'] ?? null);
-    $lines[] = '<b>Свойства:</b> ' . ($flagsOn ? implode(', ', $flagsOn) : 'ничего не отмечено');
 
     if (!isCustomPrice($iblockId, $productId)) {
         $lines[] = '<b>Расчёт:</b> длины нет → продаём штуками по цене 1-1000: '
@@ -2406,7 +2487,7 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
             $lines[] = '<b>Расчёт:</b> ' . $n($quantity) . ' м не делится на длину штуки ' . $n($length) . ' м → вся позиция по цене +20%: '
                 . $n($qtyShown) . ' ' . $unitName . ' × ' . $n($plusUnit) . ' = <b>' . $n($qtyShown * $plusUnit) . ' ₽</b>';
         } else {
-            $why = $free ? 'наценки +20% нет (стоит одно из свойств продажи выше)' : 'метраж кратен длине штуки ' . $n($length) . ' м';
+            $why = $free ? 'наценки +20% нет (см. свойства ниже)' : 'метраж кратен длине штуки ' . $n($length) . ' м';
             $lines[] = '<b>Расчёт:</b> ' . $why . ' → ' . $n($qtyShown) . ' ' . $unitName . ' × ' . $n($baseUnit)
                 . ' = <b>' . $n($qtyShown * $baseUnit) . ' ₽</b>';
         }
@@ -2415,7 +2496,8 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
         }
     }
 
-    $lines[] = metplusBasketDebugSurchargeHint($productId, $iblockId, $flagsOn, $length, $isSheet);
+    $lines[] = metplusBasketDebugSurchargeHint($productId, $iblockId, $flagsOn, $length, $width, $quantity, (float)($p17['PRICE'] ?? 0));
+    $lines[] = metplusBasketDebugControlsHtml($productId, $iblockId, $flagsOn, $length, $width);
 
     $lines[] = '<span class="basket-debug__muted">Bitrix хранит: цена ' . $n($basketPrice) . ' ₽ за '
         . ($isSheet ? 'пог. м длины листа' : ($length > 0 ? 'м' : 'шт')) . ' × ' . $n($quantity) . ' = ' . $n($basketPrice * $quantity) . ' ₽</span>';
