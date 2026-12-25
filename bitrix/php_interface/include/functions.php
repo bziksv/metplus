@@ -2493,6 +2493,17 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
         }
         if (trim((string)$planText) !== '') {
             $lines[] = '<span class="basket-debug__muted">Резка по плану считается отдельно и добавляется к итогу корзины внизу.</span>';
+        } elseif (hasIncompletePieceCut($quantity, $length) && !productForbidsBasketCutting($productId, $iblockId)) {
+            $cutPrice = 0.0;
+            foreach (getProductCuttingServices($productId) as $service) {
+                $cutPrice = (float)($service['VALUE'] ?? 0);
+                if ($cutPrice > 0) {
+                    break;
+                }
+            }
+            if ($cutPrice > 0) {
+                $lines[] = '<b>Рез:</b> неполная штука = 1 рез = <b>' . $n($cutPrice) . ' ₽</b>. В сумму строки не входит, добавляется внизу в «Резка» и «Итого с резкой».';
+            }
         }
     }
 

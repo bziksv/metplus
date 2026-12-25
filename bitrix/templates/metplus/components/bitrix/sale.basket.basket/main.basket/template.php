@@ -2186,6 +2186,13 @@ if (empty($arResult['ERROR_MESSAGE']))
                 var originalCreate = component.createBasketItem;
                 var originalRedraw = component.redrawBasketItemNode;
                 var originalDelete = component.deleteBasketItem;
+                var originalEditTotal = component.editTotal;
+
+                // editTotal перерисовывает футер из шаблона и сбрасывает «Резка» / «Итого с резкой»
+                component.editTotal = function() {
+                    originalEditTotal.apply(this, arguments);
+                    updateBasketTotalWithCutting();
+                };
 
                 component.deleteBasketItem = function(itemId, restore, final) {
                     try {
