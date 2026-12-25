@@ -111,8 +111,8 @@ foreach ($arResult['ITEMS'] as &$arItem) {
         $arResult['HAS_KRATNO_1M_FREE_ROWS'] = true;
     }
 
-    if ($arItem['BASIC_SHEET'] && $arItem['NO_SURCHARGE_1M']) {
-        $arResult['HAS_HALF_PIECES_SHEET_ROWS'] = true;
+    if ($arItem['BASIC_SHEET'] && $arItem['NO_SURCHARGE_1M'] && !$arItem['HALF_PIECES']) {
+        $arResult['HAS_KRATNO_1M_SHEET_ROWS'] = true;
     }
 
     if ($arItem['BASIC_SHEET']) {

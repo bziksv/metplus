@@ -1089,6 +1089,11 @@ function getBasicSheetCuttingTipText()
         . 'Неполная штука — +10% на кусок и 1 рез, целые без резки — по обычной цене.';
 }
 
+function getSheetHalfPiecesTipText()
+{
+    return 'Лист продаётся с шагом пол-листа (0,5 шт). Наценки +10% нет — оплачиваются только резы.';
+}
+
 function getBasicSheetHalfPiecesCuttingTipText()
 {
     return 'Заказ в шт или м² — кратно 1 м длины. Резка по длине — кратно 0,1 м. '

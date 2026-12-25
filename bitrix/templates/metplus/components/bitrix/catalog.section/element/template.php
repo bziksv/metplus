@@ -152,6 +152,11 @@ if(count($arResult['ITEMS'])) :
                 <button type="button" class="product-hint product-hint--bulk" data-tip="<?=$weightFromBulkTip?>" aria-label="<?=$weightFromBulkTip?>">
                     <span class="product-hint__label"><?=$bulkBadgeLabel?></span>
                 </button>
+                <?php elseif (!$onlyPieces && $basicSheet && $halfPieces): ?>
+                <?php $sheetHalfTip = getSheetHalfPiecesTipText(); ?>
+                <button type="button" class="product-hint product-hint--cut-free" data-tip="<?=$sheetHalfTip?>" aria-label="<?=$sheetHalfTip?>">
+                    <span class="product-hint__label"><?=getHalfPiecesOrderBadgeLabel()?></span>
+                </button>
                 <?php elseif (!$onlyPieces && $sheetNoSurcharge): ?>
                 <button type="button" class="product-hint product-hint--cut-free" data-tip="<?=$basicSheetTip?>" aria-label="<?=$basicSheetTip?>">
                     <span class="product-hint__label">1м</span>
@@ -309,11 +314,17 @@ if(count($arResult['ITEMS'])) :
         <?php endif; ?>
         <?php if (!empty($arResult['HAS_BASIC_SHEET_PAID_ROWS'])): ?>
         <div class="product-hint-legend product-hint-legend--badge product-hint-legend--cut-paid" data-tip="<?=htmlspecialcharsbx(getBasicSheetCuttingTipText())?>">
-            <span class="product-hint-legend__badge product-hint product-hint--cut-paid" aria-hidden="true"><span class="product-hint__label">1шт</span></span>
-            <span class="product-hint-legend__text">Заказ в шт или м² · кратно 1 м длины · +10% на кусок / резанные</span>
+            <span class="product-hint-legend__badge product-hint product-hint--cut-paid" aria-hidden="true"><span class="product-hint__label">1м</span></span>
+            <span class="product-hint-legend__text">Кратно 1 м длины · +10% на кусок листа и на резку на 3+ куска</span>
         </div>
         <?php endif; ?>
         <?php if (!empty($arResult['HAS_HALF_PIECES_SHEET_ROWS'])): ?>
+        <div class="product-hint-legend product-hint-legend--badge product-hint-legend--cut-free" data-tip="<?=htmlspecialcharsbx(getSheetHalfPiecesTipText())?>">
+            <span class="product-hint-legend__badge product-hint product-hint--cut-free" aria-hidden="true"><span class="product-hint__label"><?=getHalfPiecesOrderBadgeLabel()?></span></span>
+            <span class="product-hint-legend__text">Лист с шагом 0,5 шт · без наценки · только резы</span>
+        </div>
+        <?php endif; ?>
+        <?php if (!empty($arResult['HAS_KRATNO_1M_SHEET_ROWS'])): ?>
         <div class="product-hint-legend product-hint-legend--badge product-hint-legend--cut-free" data-tip="<?=htmlspecialcharsbx(getBasicSheetHalfPiecesCuttingTipText())?>">
             <span class="product-hint-legend__badge product-hint product-hint--cut-free" aria-hidden="true"><span class="product-hint__label">1м</span></span>
             <span class="product-hint-legend__text"><?=htmlspecialcharsbx(getHalfPiecesCuttingLegendText(true))?></span>
