@@ -2313,7 +2313,7 @@ function metplusBasketDebugSurchargeHint($productId, $iblockId, array $flagsOn, 
             . ($isSheet ? 'кратно 1 м длины' : 'любой вес'),
         'meter' => $isSheet ? 'кратно 1 м длины листа' : 'целыми метрами (1, 2, 3 и так далее)',
         'sheet' => 'кратно 1 м длины листа',
-        'default' => 'кнопками по 1 м, вручную — до 0,1 м',
+        'default' => 'целыми метрами (1, 2, 3 и так далее)',
     ];
 
     if ($mode === 'no_length' || $mode === 'whole') {
@@ -2325,12 +2325,8 @@ function metplusBasketDebugSurchargeHint($productId, $iblockId, array $flagsOn, 
     } elseif (productAllowsFreeMeterCutting($productId, $iblockId)) {
         $surcharge = 'нет.';
     } else {
-        $surcharge = '<span class="basket-debug__warn">+20% на всю позицию, если метраж не делится на ' . $n($length) . ' м.</span>'
-            . ' Чтобы товар шёл по 1 метру без наценки — отметить в 1С ' . $kratno . '.';
-        if ($baseUnit > 0 && quantityNeedsMeterSurcharge($quantity, $length)) {
-            $meters = max(1, round($quantity));
-            $surcharge .= ' Тогда металл: ' . $n($meters) . ' м × ' . $n($baseUnit) . ' = <b>' . $n($meters * $baseUnit) . ' ₽</b>.';
-        }
+        $surcharge = '<span class="basket-debug__warn">+20% только на неполную штуку (остаток сверх целых ' . $n($length) . ' м).</span>'
+            . ' Целые штуки — по цене за метр. Чтобы и остаток шёл без наценки — отметить в 1С ' . $kratno . '.';
     }
 
     return '<div class="basket-debug__hint"><b>Как можно заказать:</b> ' . $order[$mode] . '.<br><b>Наценка:</b> ' . $surcharge . '</div>';
@@ -2504,8 +2500,17 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
         $free = productAllowsFreeMeterCutting($productId, $iblockId);
         if (!$free && quantityNeedsMeterSurcharge($quantity, $step)) {
             $plusUnit = $p18 ? (float)$p18['PRICE'] : round($baseUnit * 1.2, 2);
-            $lines[] = '<b>Расчёт:</b> ' . $n($quantity) . ' м не делится на длину штуки ' . $n($length) . ' м → вся позиция по цене +20%: '
-                . $n($qtyShown) . ' ' . $unitName . ' × ' . $n($plusUnit) . ' = <b>' . $n($qtyShown * $plusUnit) . ' ₽</b>';
+            $split = splitQuantityForPieceSurcharge($quantity, $step);
+            $k = $isSheet ? $width : 1;
+            $wholeQty = $split['base_meters'] * $k;
+            $restQty = $split['surcharge_meters'] * $k;
+            $parts = [];
+            if ($wholeQty > 0.0001) {
+                $parts[] = 'целые ' . $n($split['base_steps']) . ' шт = ' . $n($wholeQty) . ' ' . $unitName . ' × ' . $n($baseUnit) . ' = ' . $n($wholeQty * $baseUnit);
+            }
+            $parts[] = 'неполная штука ' . $n($restQty) . ' ' . $unitName . ' × ' . $n($plusUnit) . ' (+20%) = ' . $n($restQty * $plusUnit);
+            $lines[] = '<b>Расчёт:</b> ' . $n($quantity) . ' м не делится на длину штуки ' . $n($length) . ' м → '
+                . implode(' + ', $parts) . ' = <b>' . $n($wholeQty * $baseUnit + $restQty * $plusUnit) . ' ₽</b>';
         } else {
             $why = $free ? 'наценки +20% нет (см. свойства ниже)' : 'метраж кратен длине штуки ' . $n($length) . ' м';
             $lines[] = '<b>Расчёт:</b> ' . $why . ' → ' . $n($qtyShown) . ' ' . $unitName . ' × ' . $n($baseUnit)

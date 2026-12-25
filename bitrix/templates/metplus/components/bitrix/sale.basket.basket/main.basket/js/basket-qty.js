@@ -383,7 +383,7 @@
 
 		if (isPipeMeterStepItem(itemData))
 		{
-			return Math.max(0.1, Math.round(metersQty * 10) / 10);
+			return Math.max(1, Math.round(metersQty));
 		}
 
 		return metersQty;

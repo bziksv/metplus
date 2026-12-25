@@ -1107,6 +1107,11 @@ jQuery(document).ready(function($) {
     return $row.data('no-surcharge-1m') == 1 && !isHalfPiecesRow($row);
   }
 
+  /** Длина только целыми метрами: «Кратно 1 м без наценки» и товары без свойств продажи */
+  function isWholeMetersRow($row) {
+    return isNoSurcharge1mRow($row) || $row.data('whole-meters') == 1;
+  }
+
   function isWholePieceMetersRow($row) {
     return $row.data('whole-piece-meters') == 1 && !isOnlyPiecesRow($row) && !isHalfPiecesRow($row);
   }
@@ -1386,7 +1391,7 @@ jQuery(document).ready(function($) {
         return snapWholePiecesValue(meters / metersInOnePiece) * metersInOnePiece;
       }
     }
-    if (isNoSurcharge1mRow($row) && !isBasicSheetRow($row) && !isOnlyPiecesRow($row)) {
+    if (isWholeMetersRow($row) && !isBasicSheetRow($row) && !isOnlyPiecesRow($row)) {
       return snapMetersWhole(meters);
     }
     return snapMetersTenth(meters);
@@ -1405,7 +1410,7 @@ jQuery(document).ready(function($) {
       meters = snapMetersForRow(meters, $row);
       return Math.abs(meters - Math.round(meters)) < 1e-6 ? String(Math.round(meters)) : formatQty(meters, 3);
     }
-    if (isNoSurcharge1mRow($row) && !isBasicSheetRow($row) && !isOnlyPiecesRow($row)) {
+    if (isWholeMetersRow($row) && !isBasicSheetRow($row) && !isOnlyPiecesRow($row)) {
       return String(snapMetersWhole(meters));
     }
     return formatMetersDisplay(meters);
@@ -1961,6 +1966,9 @@ jQuery(document).ready(function($) {
     $row.find('[name="meters"]').val(
       isHalfPiecesRow($row) ? formatQty(meters, 2) : formatMetersDisplayForRow(meters, $row)
     );
+    if (isCommit && isWholeMetersRow($row)) {
+      self.val(formatPiecesDisplay(meters / metersInOnePiece));
+    }
     if (isHalfPiecesRow($row)) {
       syncHalfPiecesSheetArea($row, pieces);
     }
@@ -2055,8 +2063,8 @@ jQuery(document).ready(function($) {
       return;
     }
 
-    // «Кратно 1м без наценки» — длина целыми метрами
-    if (isNoSurcharge1mRow($row)) {
+    // «Кратно 1м без наценки» и без свойств — длина целыми метрами
+    if (isWholeMetersRow($row)) {
       let meters = snapMetersWhole(self.val());
       self.val(String(meters));
       let pieces = meters / metersInOnePiece;
@@ -2105,7 +2113,7 @@ jQuery(document).ready(function($) {
       if (name === 'meters') {
         return isHalfPiecesRow($input.closest('tr'))
           ? Math.max(0.1, (parseFloat($input.data('meters-in-one-piece')) || 1) * 0.5)
-          : (isNoSurcharge1mRow($input.closest('tr')) ? 1 : 0.1);
+          : (isWholeMetersRow($input.closest('tr')) ? 1 : 0.1);
       }
       if (name === 'width') return 0.1;
       if (name === 'weight_kg') return 0.1;

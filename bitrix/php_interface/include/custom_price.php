@@ -144,7 +144,7 @@ function customBasketPriceTypeHandler($productId, $quantity = 1, $arUserGroups =
             );
         }
 
-        // Трубы без «0,5 шт»: не кратно полной штуке → вся позиция +20%.
+        // Не кратно полной штуке → +20% только на неполную штуку, целые — по цене за метр.
         // «_5/_6» и «кратно 1м» — без этой наценки.
         $meterStep = getPipeMeterSurchargeStepMeters($length);
         if (
@@ -158,16 +158,14 @@ function customBasketPriceTypeHandler($productId, $quantity = 1, $arUserGroups =
             if ($isSheet) {
                 $surchargeUnit = catalogSheetPriceToBasketMeterPrice($productId, $surchargeUnit, $ID_BLOCK);
             }
-            $source = $plus20 ?: $basePrice;
-            $split = [
-                'base_meters' => 0.0,
-                'surcharge_meters' => $quantity,
-                'base_steps' => 0,
-            ];
+            $split = splitQuantityForPieceSurcharge($quantity, $meterStep);
+            $blended = $quantity > 0
+                ? ($split['base_meters'] * $baseUnitBasket + $split['surcharge_meters'] * $surchargeUnit) / $quantity
+                : $baseUnitBasket;
 
             return buildCustomOptimalPriceResult(
-                $source,
-                $surchargeUnit,
+                $basePrice,
+                $blended,
                 formatPieceSurchargePriceNote(
                     $split,
                     $length,
