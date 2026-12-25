@@ -71,6 +71,7 @@ foreach ($this->basketItems as $row)
         'BULK_WEIGHT_SALE' => false,
         'MIN_BULK_WEIGHT' => '',
         'SKIP_SHEET_SURCHARGE' => false,
+        'SHEET_HALF_FREE' => false,
         'NO_LENGTH_PRODUCT' => false,
         'BASIC_SHEET' => false,
         'WHOLE_SHEET_PIECES' => false,
@@ -108,6 +109,7 @@ foreach ($this->basketItems as $row)
         // Лист: шаг кратно 1 м длины. «0,5 шт» / «Кратно 1м без наценки» → без +10% (только резы)
         $rowData['BASIC_SHEET'] = $rowData['IS_SHEET'] && !$onlyPieces;
         $rowData['SKIP_SHEET_SURCHARGE'] = $rowData['BASIC_SHEET'] && ($halfPieces || $noSurcharge1m);
+        $rowData['SHEET_HALF_FREE'] = $rowData['BASIC_SHEET'] && basicSheetHalfStepIsFree($row['PRODUCT_ID'], METPLUS_CATALOG_IBLOCK_ID);
         $rowData['WHOLE_SHEET_PIECES'] = $rowData['IS_SHEET'] && !$halfPieces && !$rowData['BASIC_SHEET'];
         $rowData['FREE_CUTTING_1M'] = ($halfPieces || $noSurcharge1m) && !$rowData['IS_SHEET'];
 

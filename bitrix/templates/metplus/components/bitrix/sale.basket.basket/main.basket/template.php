@@ -1085,6 +1085,14 @@ if (empty($arResult['ERROR_MESSAGE']))
                 var simpleMeters = simplePieces * length;
                 var complexMeters = complexPieces * length;
                 var incompleteMeters = incompletePieces * length;
+                // «Продажа лист кратно 1,5 м»: ровные половинки без наценки, +10% только на остаток
+                var halfFreeMeters = 0;
+                if (!halfPiecesFlag && String($item.attr('data-sheet-half-free') || '0') === '1' && length > 0) {
+                    halfFreeMeters = Math.floor(incompleteMeters / (length / 2) + 1e-9) * (length / 2);
+                    incompleteMeters = Math.max(0, roundMoney(incompleteMeters - halfFreeMeters));
+                    incompletePieces = incompleteMeters / length;
+                }
+                var halfFreeSum = roundMoney(halfFreeMeters * baseUnit);
 
                 var complexUnitPrice = halfPiecesFlag ? baseUnit : surchargeUnit;
                 var incompleteUnitPrice = halfPiecesFlag ? baseUnit : surchargeUnit;
@@ -1097,7 +1105,7 @@ if (empty($arResult['ERROR_MESSAGE']))
                     + (!halfPiecesFlag ? (complexMeters + incompleteMeters) * baseUnit : 0)
                 );
                 // Металл по базовой цене на все метры; наценки отдельно
-                var allMeters = uncutMeters + simpleMeters + complexMeters + incompleteMeters;
+                var allMeters = uncutMeters + simpleMeters + complexMeters + incompleteMeters + halfFreeMeters;
                 var metalAtBase = roundMoney(allMeters * baseUnit);
                 var surchargeOnly = roundMoney(
                     (halfPiecesFlag ? 0 : (complexMeters + incompleteMeters) * (surchargeUnit - baseUnit))
@@ -1148,6 +1156,15 @@ if (empty($arResult['ERROR_MESSAGE']))
                             true
                         );
                     }
+                }
+                if (halfFreeMeters > 0.0001) {
+                    html += costRow(
+                        'Пол-листа',
+                        formatMeters(halfFreeMeters) + ' м × ' + formatMoney(baseUnit),
+                        halfFreeSum,
+                        'без наценки',
+                        false
+                    );
                 }
                 if (incompletePieces > 0.0001) {
                     if (halfPiecesFlag) {

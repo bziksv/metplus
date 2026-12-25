@@ -1021,6 +1021,16 @@ function basicSheetSkipsIncompletePieceSurcharge($productId, $iblockId = METPLUS
     return productHasKratno1mBezNatsenki($productId, $iblockId);
 }
 
+/**
+ * «Продажа лист кратно 1,5 м»: целые листы и половинки без наценки, +10% только на остаток сверх ровной половины.
+ */
+function basicSheetHalfStepIsFree($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
+{
+    return isBasicSheetProduct($productId, $iblockId)
+        && !basicSheetSkipsIncompletePieceSurcharge($productId, $iblockId)
+        && isOnlyPiecesProduct(getPropVal($iblockId, $productId, 'LIST_KRATNO_1_5M'));
+}
+
 /** @deprecated alias — то же, что basicSheetSkipsIncompletePieceSurcharge */
 function basicSheetSkipsAllPieceSurcharges($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
@@ -1289,6 +1299,12 @@ function buildBasicSheetPositionBreakdown($productId, $quantity, $iblockId = MET
     $incompleteRaw = (float)$split['surcharge_meters'];
     $incompleteMeters = $skipAllSurcharge ? 0.0 : $incompleteRaw;
     $incompleteAtBaseMeters = $skipAllSurcharge ? $incompleteRaw : 0.0;
+    $halfStepFree = !$skipAllSurcharge && basicSheetHalfStepIsFree($productId, $iblockId);
+    if ($halfStepFree) {
+        $half = $length / 2;
+        $incompleteAtBaseMeters = round(floor($incompleteRaw / $half + 1e-9) * $half, 6);
+        $incompleteMeters = round(max(0, $incompleteRaw - $incompleteAtBaseMeters), 6);
+    }
     $wholeMetersAvailable = round(max(0, $quantity - $incompleteRaw), 6);
 
     $complexPieces = min((int)$analysis['complexPieces'], (int)floor(($wholeMetersAvailable / $length) + 1e-9));
@@ -1373,7 +1389,7 @@ function buildBasicSheetPositionBreakdown($productId, $quantity, $iblockId = MET
     if ($incompleteAtBaseMeters > 0.0001) {
         $lines[] = [
             'KIND' => 'incomplete_free',
-            'LABEL' => 'Неполная (без наценки)',
+            'LABEL' => $halfStepFree ? 'Пол-листа (без наценки)' : 'Неполная (без наценки)',
             'TEXT' => formatIncompletePieceFraction($incompleteAtBasePieces) . ' шт = '
                 . formatBasketMoney($incompleteAtBaseMeters) . ' м × ' . formatBasketMoney($baseUnit) . ' ₽ = '
                 . formatBasketMoney($incompleteAtBaseSum) . ' ₽',
@@ -1688,7 +1704,7 @@ function basicSheetQuantityNeedsPlus10($productId, $quantity, $iblockId = METPLU
 
     $length = getLengthProduct($iblockId, $productId);
 
-    return quantityNeedsMeterSurcharge($quantity, $length);
+    return quantityNeedsMeterSurcharge($quantity, basicSheetHalfStepIsFree($productId, $iblockId) ? $length / 2 : $length);
 }
 
 /**
@@ -2321,7 +2337,9 @@ function metplusBasketDebugSurchargeHint($productId, $iblockId, array $flagsOn, 
     } elseif ($isSheet) {
         $surcharge = basicSheetSkipsIncompletePieceSurcharge($productId, $iblockId)
             ? 'нет, платятся только резы.'
-            : '<span class="basket-debug__warn">+10% на кусок листа и на резку на 3+ куска.</span> Чтобы убрать — отметить в 1С ' . $kratno . '.';
+            : (basicSheetHalfStepIsFree($productId, $iblockId)
+                ? 'целые листы и половинки — без наценки; <span class="basket-debug__warn">+10% только на кусок сверх ровной половины</span> и на резку на 3+ куска.'
+                : '<span class="basket-debug__warn">+10% на кусок листа и на резку на 3+ куска.</span> Чтобы убрать — отметить в 1С ' . $kratno . '.');
     } elseif (productAllowsFreeMeterCutting($productId, $iblockId)) {
         $surcharge = 'нет.';
     } else {
@@ -2379,7 +2397,9 @@ function metplusBasketDebugControlsHtml($productId, $iblockId, array $flagsOn, $
         $html .= $row($name, $isOn ? 'Да' : 'нет', $isOn, $text);
     }
     $isOn = isset($flagsOn['LIST_KRATNO_1_5M']);
-    $html .= $row('Продажа лист кратно 1,5 м', $isOn ? 'Да' : 'нет', $isOn, '<span class="basket-debug__warn">Сайт пока не учитывает: отметка ничего не меняет.</span>');
+    $html .= $row('Продажа лист кратно 1,5 м', $isOn ? 'Да' : 'нет', $isOn, $isSheet
+        ? 'Целые листы и половинки (0,5 листа) — без наценки. Кусок сверх ровной половины — +10%. Заказ кратно 1 м длины.'
+        : 'Только для листов: у этого товара ничего не меняет.');
 
     $html .= '<div class="basket-debug__ctl-title">Резка</div>';
     $isOn = isset($flagsOn['_7_POSHTUCHNYY_TOVAR_NE_REZHEM']);
@@ -2480,7 +2500,7 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
                     . ' (+10%) = ' . $n($m2($b['INCOMPLETE_METERS']) * $plus);
             }
             if ($incompleteAtBase > 0.0001) {
-                $parts[] = 'кусок листа без наценки ' . $n($m2($incompleteAtBase)) . ' м² × ' . $n($base) . ' = ' . $n($m2($incompleteAtBase) * $base);
+                $parts[] = (basicSheetHalfStepIsFree($productId, $iblockId) ? 'пол-листа без наценки ' : 'кусок листа без наценки ') . $n($m2($incompleteAtBase)) . ' м² × ' . $n($base) . ' = ' . $n($m2($incompleteAtBase) * $base);
             }
             $lines[] = '<b>Металл:</b> ' . implode(' + ', $parts) . ' = <b>' . $n($b['METAL_SUM']) . ' ₽</b>';
             $cutsCount = (int)($b['ANALYSIS']['totalCuts'] ?? 0) + ($b['INCOMPLETE_METERS'] + $incompleteAtBase > 0.0001 ? 1 : 0);
