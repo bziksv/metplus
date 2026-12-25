@@ -2444,7 +2444,9 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
         . ' · Длина_Расчет = ' . ($length > 0 ? $n($length) . ' м' : 'пусто')
         . ($isSheet ? ' · Ширина_Расчет = ' . $n($width) . ' м' : '')
         . ' · Цена за ' . ($isSheet ? 'м²' : 'метр') . ' = ' . $n($p17['PRICE'] ?? null)
-        . ' · Цена +20% = ' . $n($p18['PRICE'] ?? null);
+        . ($isSheet
+            ? ' · Цена +10% (кусок листа) = ' . $n(round((float)($p17['PRICE'] ?? 0) * 1.1, 2)) . ' <span class="basket-debug__muted">(цена «+20%» из 1С = ' . $n($p18['PRICE'] ?? null) . ' для листов не используется)</span>'
+            : ' · Цена +20% = ' . $n($p18['PRICE'] ?? null));
 
     if (!isCustomPrice($iblockId, $productId)) {
         $lines[] = '<b>Расчёт:</b> длины нет → продаём штуками по цене 1-1000: '
