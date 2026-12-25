@@ -1968,6 +1968,10 @@ button.product-hint {
     border-radius: 0;
 }
 
+.cutting-part__remainder[hidden] {
+    display: none;
+}
+
 .cutting-part__remainder.is-zero {
     border-color: #2f7d4a;
     background: #2f7d4a;

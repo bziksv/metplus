@@ -245,7 +245,9 @@ if (empty($arResult['ERROR_MESSAGE']))
                     .replace(/\+/g, ' ')
                     .split(/\s+/)
                     .map(function(v) { return v.trim(); })
-                    .filter(Boolean);
+                    .filter(Boolean)
+                    // «03» = 0,3 м: ведущий ноль без точки — это дробь
+                    .map(function(v) { return v.replace(/^0(\d+)$/, '0.$1'); });
             }
 
             var CUT_LENGTH_STEP = 0.1;

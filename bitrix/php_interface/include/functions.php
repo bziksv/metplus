@@ -1125,7 +1125,7 @@ function parseCutLengthsFromPlanSegment($segment)
 
     $lengths = [];
     foreach (preg_split('/\s*\+\s*/u', $segment) ?: [] as $part) {
-        $part = trim(str_replace(',', '.', $part));
+        $part = preg_replace('/^0(\d+)$/', '0.$1', trim(str_replace(',', '.', $part)));
         if (preg_match('/^(\d+(?:\.\d+)?)/', $part, $matches)) {
             $value = snapCutLengthMeters($matches[1]);
             if ($value > 0) {
