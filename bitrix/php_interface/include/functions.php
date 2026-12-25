@@ -1147,6 +1147,7 @@ function analyzeBasicSheetCuttingPlan($planText, $productId = null)
         'complexCuts' => 0,
         'simpleCuts' => 0,
         'incompletePlanCuts' => 0,
+        'incompleteCutPrice' => null,
         'incompletePlanCutsFee' => 0.0,
         'cutsFee' => 0.0,
     ];
@@ -1199,12 +1200,17 @@ function analyzeBasicSheetCuttingPlan($planText, $productId = null)
             continue;
         }
 
+        $cutPrice = $priceByCode[$typeCode] ?? $defaultCutPrice;
+        if ($isIncompleteLine && $result['incompleteCutPrice'] === null) {
+            // этим же типом неполную отрезают от целой штуки
+            $result['incompleteCutPrice'] = (float)$cutPrice;
+        }
+
         $cutCount = getCutCountFromLengths(parseCutLengthsFromPlanSegment($cutsSegment));
         if ($cutCount <= 0) {
             continue;
         }
 
-        $cutPrice = $priceByCode[$typeCode] ?? $defaultCutPrice;
         $lineFee = $cutCount * $qty * $cutPrice;
         $result['cutsFee'] += $lineFee;
         $result['totalCuts'] += $cutCount * $qty;
@@ -1366,11 +1372,11 @@ function buildBasicSheetPositionBreakdown($productId, $quantity, $iblockId = MET
     $totalCuts = (int)($analysis['totalCuts'] ?? 0);
     $cutsFee = (float)($analysis['cutsFee'] ?? 0);
 
-    // Неполная штука = 1 авто-рез, если нет партии «неполная» в плане
+    // Неполная штука всегда = 1 рез (отрезать от целой); раскрой неполной по плану — сверх него
     $incompleteCutFee = 0.0;
     $incompleteCutCount = 0;
     $hasIncompletePlan = !empty($analysis['hasIncompletePlan']);
-    if ($incompleteRaw > 0.0001 && !$hasIncompletePlan) {
+    if ($incompleteRaw > 0.0001) {
         $incompleteCutCount = 1;
         $defaultCutPrice = 0.0;
         foreach (getProductCuttingServices((int)$productId) as $service) {
@@ -1380,7 +1386,7 @@ function buildBasicSheetPositionBreakdown($productId, $quantity, $iblockId = MET
                 break;
             }
         }
-        $incompleteCutFee = $defaultCutPrice;
+        $incompleteCutFee = $analysis['incompleteCutPrice'] ?? $defaultCutPrice;
         $cutsFee = round($cutsFee + $incompleteCutFee, 2);
         $totalCuts += $incompleteCutCount;
     }
@@ -1390,11 +1396,12 @@ function buildBasicSheetPositionBreakdown($productId, $quantity, $iblockId = MET
         if ($totalCuts > 0) {
             $cutsText .= ' (' . $totalCuts . ' рез.)';
         }
-        if ($hasIncompletePlan && (int)($analysis['incompletePlanCuts'] ?? 0) > 0) {
-            $cutsText .= ' · неполная по плану: ' . (int)$analysis['incompletePlanCuts'] . ' рез.';
-        } elseif ($incompleteCutCount > 0) {
+        if ($incompleteCutCount > 0) {
             $cutsText .= ' · в т.ч. 1 рез за неполную '
                 . formatIncompletePieceFraction($length > 0 ? $incompleteRaw / $length : 0) . ' шт';
+        }
+        if ($hasIncompletePlan && (int)($analysis['incompletePlanCuts'] ?? 0) > 0) {
+            $cutsText .= ' · раскрой неполной: ' . (int)$analysis['incompletePlanCuts'] . ' рез.';
         }
         if ($complexCuts > 0 && !$skipAllSurcharge) {
             $cutsText .= ' · плюс +' . $percent . '% на резанные куски';
@@ -2466,9 +2473,9 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
                 $parts[] = 'кусок листа без наценки ' . $n($m2($incompleteAtBase)) . ' м² × ' . $n($base) . ' = ' . $n($m2($incompleteAtBase) * $base);
             }
             $lines[] = '<b>Металл:</b> ' . implode(' + ', $parts) . ' = <b>' . $n($b['METAL_SUM']) . ' ₽</b>';
-            $cutsCount = (int)($b['ANALYSIS']['totalCuts'] ?? 0) + ($b['INCOMPLETE_METERS'] + $incompleteAtBase > 0.0001 && empty($b['ANALYSIS']['hasIncompletePlan']) ? 1 : 0);
+            $cutsCount = (int)($b['ANALYSIS']['totalCuts'] ?? 0) + ($b['INCOMPLETE_METERS'] + $incompleteAtBase > 0.0001 ? 1 : 0);
             $lines[] = '<b>Резы:</b> ' . ($b['CUTS_FEE'] > 0.0001
-                ? $cutsCount . ' рез. = <b>' . $n($b['CUTS_FEE']) . ' ₽</b>' . ($b['INCOMPLETE_METERS'] + $incompleteAtBase > 0.0001 ? ' (кусок листа = 1 рез обязательно)' : '')
+                ? $cutsCount . ' рез. = <b>' . $n($b['CUTS_FEE']) . ' ₽</b>' . ($b['INCOMPLETE_METERS'] + $incompleteAtBase > 0.0001 ? ' (отрезать кусок от целого листа = 1 рез обязательно)' : '')
                 : 'нет');
             $areaTotal = $m2($quantity);
             $lines[] = '<b>Итого:</b> ' . $n($b['METAL_SUM']) . ' + ' . $n($b['CUTS_FEE']) . ' = <b>' . $n($b['GRAND_TOTAL']) . ' ₽</b>'
@@ -2491,9 +2498,8 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
             $lines[] = '<b>Расчёт:</b> ' . $why . ' → ' . $n($qtyShown) . ' ' . $unitName . ' × ' . $n($baseUnit)
                 . ' = <b>' . $n($qtyShown * $baseUnit) . ' ₽</b>';
         }
-        if (trim((string)$planText) !== '') {
-            $lines[] = '<span class="basket-debug__muted">Резка по плану считается отдельно и добавляется к итогу корзины внизу.</span>';
-        } elseif (hasIncompletePieceCut($quantity, $length) && !productForbidsBasketCutting($productId, $iblockId)) {
+        if (!productForbidsBasketCutting($productId, $iblockId) && getProductCuttingServices($productId)) {
+            $analysis = analyzeBasicSheetCuttingPlan((string)$planText, $productId);
             $cutPrice = 0.0;
             foreach (getProductCuttingServices($productId) as $service) {
                 $cutPrice = (float)($service['VALUE'] ?? 0);
@@ -2501,9 +2507,13 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
                     break;
                 }
             }
-            if ($cutPrice > 0) {
-                $lines[] = '<b>Рез:</b> неполная штука = 1 рез = <b>' . $n($cutPrice) . ' ₽</b>. В сумму строки не входит, добавляется внизу в «Резка» и «Итого с резкой».';
-            }
+            $hasRemnant = hasIncompletePieceCut($quantity, $length);
+            $cutsCount = (int)$analysis['totalCuts'] + ($hasRemnant ? 1 : 0);
+            $cutsFee = (float)$analysis['cutsFee'] + ($hasRemnant ? (float)($analysis['incompleteCutPrice'] ?? $cutPrice) : 0);
+            $lines[] = '<b>Резы:</b> <b data-entity="debug-cuts">'
+                . ($cutsCount > 0 ? $n($cutsFee) . ' ₽ (' . $cutsCount . ' рез.)' : 'нет') . '</b>. '
+                . 'Отрезать неполную от целой штуки = 1 рез, каждый следующий рез на куски = ещё 1. '
+                . 'В сумму строки не входит, добавляется внизу в «Резка» и «Итого с резкой».';
         }
     }
 

@@ -677,7 +677,7 @@ if (empty($arResult['ERROR_MESSAGE']))
                     return { cuts: 0, cost: 0, fraction: 0 };
                 }
 
-                // Если неполная уже в плане — авто-рез не добавляем
+                // Неполная в плане: рез «отрезать от целой» считается в самой партии (по её типу резки)
                 if ($plan && $plan.length && planHasIncompleteParty($plan)) {
                     return { cuts: 0, cost: 0, fraction: availableInfo.fraction, planned: true };
                 }
@@ -817,6 +817,12 @@ if (empty($arResult['ERROR_MESSAGE']))
                 var cuttingTotal = 0;
                 var countedHalfCutIds = {};
 
+                // строка-разбор под позицией: резы меняются без перерисовки строки
+                function setDebugCuts(id, text) {
+                    $('#basket-item-' + id + '-debug').find('[data-entity="debug-cuts"]').text(text);
+                }
+                $('.basket-debug-row [data-entity="debug-cuts"]').text('нет');
+
                 $('[data-entity="cutting-plan"][data-enabled="Y"]').each(function() {
                     var id = String($(this).attr('data-id') || $(this).data('id') || '');
                     var $item = id ? $('#basket-item-' + id) : $();
@@ -827,9 +833,19 @@ if (empty($arResult['ERROR_MESSAGE']))
                         }
                         return;
                     }
+                    // свёрнутый сохранённый план ещё не считали — иначе после перезагрузки «Резка» = 0
+                    var $closedPlan = $(this);
+                    var $closedParts = $closedPlan.find('[data-entity="cutting-parts"]');
+                    if ($item.length && !$closedPlan.hasClass('is-open') && !$closedPlan.data('costReady')
+                        && String($closedParts.attr('data-plan') || '').trim() !== '') {
+                        $closedPlan.data('costReady', true);
+                        fillPartsFromPlan($closedParts);
+                        refreshCuttingPlan(id);
+                    }
                     var $cost = $(this).find('[data-entity="cutting-summary-cost"]');
                     cuttingTotal += parseMoneyFromText($cost.text());
                     if (id) {
+                        setDebugCuts(id, $cost.text());
                         countedHalfCutIds[id] = true;
                     }
                 });
@@ -843,9 +859,12 @@ if (empty($arResult['ERROR_MESSAGE']))
                     if (String($(this).attr('data-basic-sheet') || '0') === '1') {
                         return;
                     }
-                    var $plan = $('#basket-item-' + id + '-cutting').find('[data-entity="cutting-plan"]');
-                    var auto = getAutoHalfCutInfo($(this), $plan);
+                    // план выключен — его черновик не учитываем, остаётся 1 рез за неполную
+                    var auto = getAutoHalfCutInfo($(this), null);
                     cuttingTotal += auto.cost;
+                    if (auto.cuts > 0) {
+                        setDebugCuts(id, formatMoney(auto.cost) + ' (' + auto.cuts + ' рез.)');
+                    }
                 });
 
                 var $base = $('[data-entity="basket-total-price"]').first();
@@ -931,6 +950,7 @@ if (empty($arResult['ERROR_MESSAGE']))
                 var totalCutsCount = opts.totalCuts || 0;
                 var incompleteCuts = opts.incompleteCuts || 0;
                 var planCuts = Math.max(0, totalCutsCount - incompleteCuts);
+                var wholeCuts = Math.max(0, planCuts - (opts.incompletePlanCuts || 0));
                 var halfPiecesFlag = !!opts.halfPiecesFlag;
                 var incompletePlanned = !!opts.incompletePlanned;
 
@@ -1022,7 +1042,7 @@ if (empty($arResult['ERROR_MESSAGE']))
                             formatPiecesShort(safeUsed) + ' шт × ' + formatMeters(length) + ' м = '
                                 + formatMeters(cutMetersOther) + ' м × ' + formatMoney(baseUnit),
                             cutSumOther,
-                            planCuts > 0 ? ('резов: ' + planCuts) : '',
+                            wholeCuts > 0 ? ('резов: ' + wholeCuts) : '',
                             false
                         );
                     }
@@ -1184,6 +1204,7 @@ if (empty($arResult['ERROR_MESSAGE']))
                 var totalCost = 0;
                 var totalCuts = 0;
                 var totalComplexCuts = 0;
+                var incompletePlanCuts = 0;
                 var complexPiecesCount = 0;
                 var simplePiecesCount = 0;
                 var simpleCutsCount = 0;
@@ -1329,7 +1350,12 @@ if (empty($arResult['ERROR_MESSAGE']))
                     var cutsPerPiece = getCutCount(lengths);
                     var isComplexCut = !isIncomplete && basicSheet && !halfPiecesFlag && cutsPerPiece >= 2;
                     var effectiveQty = isIncomplete ? 1 : Math.max(qty, 0);
-                    var cutsTotal = cutsPerPiece * effectiveQty;
+                    // неполную сначала отрезают от целой штуки (1 рез), потом режут на куски
+                    var separationCut = (isIncomplete && incompletePlanned && incompletePartCount === 1) ? 1 : 0;
+                    var cutsTotal = cutsPerPiece * effectiveQty + separationCut;
+                    if (isIncomplete) {
+                        incompletePlanCuts += cutsTotal;
+                    }
                     var partCost = cutsTotal * pricePerCut;
                     if (!isIncomplete && effectiveQty > 0) {
                         if (cutsPerPiece >= 2) {
@@ -1375,7 +1401,11 @@ if (empty($arResult['ERROR_MESSAGE']))
                     if (!isIncomplete && qty <= 0) {
                         meta += '<br><em>0 шт — партия не учитывается, укажите число штук</em>';
                     } else {
-                        meta += '<br>Резов: <strong>' + cutsPerPiece + '</strong>';
+                        meta += '<br>Резов: <strong>' + (cutsPerPiece + separationCut) + '</strong>';
+                        if (separationCut) {
+                            meta += ' (1 — отрезать ' + formatMeters(remnantMeters) + ' м от целой'
+                                + (cutsPerPiece > 0 ? (', ' + cutsPerPiece + ' — на куски') : '') + ')';
+                        }
                         if (pricePerCut > 0) {
                             meta += ' × ' + formatMoney(pricePerCut);
                             if (!isIncomplete && effectiveQty > 1) {
@@ -1501,6 +1531,7 @@ if (empty($arResult['ERROR_MESSAGE']))
                     cutFeeTotal: totalCost,
                     totalCuts: totalCuts,
                     incompleteCuts: autoHalfCut.cuts || 0,
+                    incompletePlanCuts: incompletePlanCuts,
                     incompletePlanned: incompletePlanned,
                     halfPiecesFlag: halfPiecesFlag
                 });
