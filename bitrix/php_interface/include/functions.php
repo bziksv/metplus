@@ -194,6 +194,15 @@ function getProp($ID_BLOCK, $ID, $CODE)
     }
 }
 
+/**
+ * В каталоге и поиске показываем только товары с «Отражать в прайсе» = Да.
+ * «Да,» и «Ла» — опечатки, которые реально приходят из 1С; сравнение в MySQL без учёта регистра.
+ */
+function metplusCatalogPriceListFilter()
+{
+    return ['PROPERTY_OTRAZHAT_V_PRAYSE' => ['Да', 'Да,', 'Ла', 'Yes', 'Y']];
+}
+
 function getPropVal($ID_BLOCK, $ID, $CODE)
 {
     if ($ar_props = getProp($ID_BLOCK, $ID, $CODE)) {

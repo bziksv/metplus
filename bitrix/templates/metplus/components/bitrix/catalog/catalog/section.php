@@ -201,6 +201,12 @@ if ($isFilter)
                         <? endif;?>
 
                         <?php
+                        if ($arParams["FILTER_NAME"] !== '') {
+                            $GLOBALS[$arParams["FILTER_NAME"]] = array_merge(
+                                (array)($GLOBALS[$arParams["FILTER_NAME"]] ?? []),
+                                metplusCatalogPriceListFilter()
+                            );
+                        }
                         $intSectionID = $APPLICATION->IncludeComponent(
                             "bitrix:catalog.section",
                             "element", array(

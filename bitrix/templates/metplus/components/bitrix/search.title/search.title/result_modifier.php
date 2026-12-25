@@ -70,7 +70,7 @@ $arResult["SEARCH"] = array();
 if($arResult['query']){
 
 	$arSelect = Array("ID", "IBLOCK_ID", "NAME", "DATE_ACTIVE_FROM","DETAIL_PAGE_URL");
-	$arFilter = Array("IBLOCK_ID" => $arParams['IBLOCK_ID'], "IBLOCK_TYPE" => $arParams['IBLOCK_TYPE'], "ACTIVE"=>"Y", "?NAME" => $arResult['query']);
+	$arFilter = Array("IBLOCK_ID" => $arParams['IBLOCK_ID'], "IBLOCK_TYPE" => $arParams['IBLOCK_TYPE'], "ACTIVE"=>"Y", "?NAME" => $arResult['query']) + metplusCatalogPriceListFilter();
 	$res = CIBlockElement::GetList(Array(), $arFilter, false, Array("nPageSize" => 20), $arSelect);
 	while($ob = $res->GetNextElement()){
 		$arFields = $ob->GetFields();
