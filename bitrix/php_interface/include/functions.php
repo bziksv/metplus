@@ -282,17 +282,11 @@ function getProductPricePerMeterCalc($productId, $iblockId = METPLUS_CATALOG_IBL
 }
 
 /**
- * Цена за кг для витрины:
- * — «_5/_6 шт, м, вес»: цена 1-1000 (как в таблице продажи);
- * — остальные: 1-1000 × Коэффициент_Расчет.
+ * Цена за кг для витрины — всегда тип цены «1-1000».
  */
 function getProductPricePerKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
 {
-    if (metplusIsLegacyCatalogIblock($iblockId) || productHasShtMVesSale($productId, $iblockId)) {
-        return getProductBasePricePerKg($productId, $iblockId);
-    }
-
-    return getProductPricePerMeterCalc($productId, $iblockId);
+    return getProductBasePricePerKg($productId, $iblockId);
 }
 
 function formatProductPricePerKg($productId, $iblockId = METPLUS_CATALOG_IBLOCK_ID)
@@ -2242,7 +2236,6 @@ function metplusCatalogDebugFormulaHtml($productId, $iblockId, $sectionCode = ''
             . $h($label) . ': ' . ($on ? 'Да' : 'нет') . '</span>';
     }
 
-    $has56 = productHasShtMVesSale($productId, $iblockId);
     $koeffForCalc = $koeff > 0 ? $koeff : 1.0;
     $perMeterCalc = $basePrice !== null ? round($basePrice * $koeffForCalc, 2) : null;
     $perKg = getProductPricePerKg($productId, $iblockId);
@@ -2262,13 +2255,8 @@ function metplusCatalogDebugFormulaHtml($productId, $iblockId, $sectionCode = ''
 
     if (isPricePerTonSection($sectionCode)) {
         $kgLine = '<b>₽/тонна</b> = 1-1000 × 1000 = ' . $n($basePrice) . ' × 1000 = <b>' . $n(getProductPricePerTonDisplay($productId)) . '</b>';
-    } elseif (metplusIsLegacyCatalogIblock($iblockId) || $has56) {
-        $kgLine = '<b>₽/кг</b>: стоит «Продажа шт, м, вес от 500 кг» или «от 1000 кг» → берём 1-1000 как есть = <b>' . $n($perKg) . '</b>';
     } else {
-        $kgLine = '<b>₽/кг</b>: нет ни «Продажа шт, м, вес от 500 кг», ни «от 1000 кг» → 1-1000 × Коэф = ' . $n($basePrice) . ' × ' . $n($koeffForCalc) . ' = <b>' . $n($perKg) . '</b>';
-        if ($koeffForCalc > 1) {
-            $kgLine .= ' <span class="product-table_debug-warn">← это цена метра, а не кг</span>';
-        }
+        $kgLine = '<b>₽/кг</b> = цена 1-1000 = <b>' . $n($perKg) . '</b>';
     }
     $lines[] = $kgLine;
 
@@ -2589,7 +2577,7 @@ function formatCatalogPriceHeaderHtml($priceName, $xmlId, $isSquareMeter, $secti
         $html = formatCatalogColumnHeaderHtml($label);
         $formula = isPricePerTonSection($sectionCode)
             ? '1-1000 × 1000'
-            : '1-1000, если «Продажа шт, м, вес от 500/1000 кг»; иначе 1-1000 × Коэф.';
+            : '1-1000';
 
         return $html . '<span class="product-table_th-formula">' . $formula . '</span>';
     }

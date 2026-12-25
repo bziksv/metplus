@@ -125,7 +125,7 @@ foreach ($arResult['ITEMS'] as &$arItem) {
     $pricePerKg = getProductPricePerKg((int)$arItem['ID'], $iblockId);
     $pricePerMeterCalc = getProductPricePerMeterCalc((int)$arItem['ID'], $iblockId);
     $arItem['PRICE_PER_KG'] = $pricePerKg;
-    // «₽ / тонна»: только 1-1000 × 1000; «₽ / кг»: 1-1000 для _5/_6, иначе 1-1000 × KOEFF
+    // «₽ / тонна»: 1-1000 × 1000; «₽ / кг»: 1-1000
     $priceForDisplay = isPricePerTonSection($arParams['SECTION_CODE'] ?? '')
         ? getProductPricePerTonDisplay((int)$arItem['ID'])
         : $pricePerKg;
