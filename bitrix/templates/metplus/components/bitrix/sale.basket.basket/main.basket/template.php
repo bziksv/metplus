@@ -826,13 +826,6 @@ if (empty($arResult['ERROR_MESSAGE']))
                 $('[data-entity="cutting-plan"][data-enabled="Y"]').each(function() {
                     var id = String($(this).attr('data-id') || $(this).data('id') || '');
                     var $item = id ? $('#basket-item-' + id) : $();
-                    // у базового листа резы уже в сумме позиции — не дублировать в футере
-                    if ($item.length && String($item.attr('data-basic-sheet') || '0') === '1') {
-                        if (id) {
-                            countedHalfCutIds[id] = true;
-                        }
-                        return;
-                    }
                     // свёрнутый сохранённый план ещё не считали — иначе после перезагрузки «Резка» = 0
                     var $closedPlan = $(this);
                     var $closedParts = $closedPlan.find('[data-entity="cutting-parts"]');
@@ -854,9 +847,6 @@ if (empty($arResult['ERROR_MESSAGE']))
                 $('[data-entity="basket-item"][data-half-piece-cut="1"]').each(function() {
                     var id = String($(this).attr('data-id') || $(this).data('id') || '');
                     if (id && countedHalfCutIds[id]) {
-                        return;
-                    }
-                    if (String($(this).attr('data-basic-sheet') || '0') === '1') {
                         return;
                     }
                     // план выключен — его черновик не учитываем, остаётся 1 рез за неполную
@@ -936,6 +926,11 @@ if (empty($arResult['ERROR_MESSAGE']))
                         baseUnit = parseMoneyFromText(priceEl.textContent || priceEl.innerText || '') || 0;
                     }
                 }
+                // у листа data-base-meter-price — ₽/м², а length — пог. м длины листа
+                var sheetWidth = parseFloat($item.attr('data-basket-width') || '0') || 0;
+                if (isSheet && sheetWidth > 0) {
+                    baseUnit = roundMoney(baseUnit * sheetWidth);
+                }
                 var percent = 10;
                 var pipeIncompletePercent = (!isSheet && !freeCutting) ? 20 : 0;
                 var surchargeUnit = roundMoney(baseUnit * (1 + percent / 100));
@@ -989,7 +984,7 @@ if (empty($arResult['ERROR_MESSAGE']))
                     );
                     $box.prop('hidden', false);
                     var planId = $plan.attr('data-id') || $plan.data('id') || $item.attr('data-id');
-                    syncBasketItemSumFromCutting(planId, grandTotal);
+                    syncBasketItemSumFromCutting(planId, roundMoney(metalAtBase + surchargeOnly));
                 }
 
                 if (length <= 0 || baseUnit <= 0) {

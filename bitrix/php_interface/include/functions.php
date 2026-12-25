@@ -1803,20 +1803,16 @@ function applyBasketCustomPriceDisplay(array &$rowData)
         $breakdown = buildBasicSheetPositionBreakdown($productId, $quantity, METPLUS_CATALOG_IBLOCK_ID, $planText);
         if ($breakdown) {
             $blended = (float)$breakdown['BLENDED_PRICE']; // ₽/пог.м
-            $cutsFee = (float)($breakdown['CUTS_FEE'] ?? 0);
-            $grandTotal = (float)($breakdown['GRAND_TOTAL'] ?? 0);
-            // сумма позиции = металл + наценки + резы (как шаг «Итого»)
-            $sum = $grandTotal > 0
-                ? \Bitrix\Sale\PriceMaths::roundPrecision($grandTotal)
+            // сумма позиции = металл + наценки; резы — в «Резка» внизу корзины
+            $sum = (float)$breakdown['METAL_SUM'] > 0
+                ? \Bitrix\Sale\PriceMaths::roundPrecision((float)$breakdown['METAL_SUM'])
                 : \Bitrix\Sale\PriceMaths::roundPrecision($blended * $quantity);
             $priceMeter = $quantity > 0.0001 ? round($sum / $quantity, 2) : $blended;
             // В UI для листа показываем ₽/м² (как в каталоге)
             $priceShow = $isSheet
                 ? basketMeterPriceToCatalogSheetPrice($productId, $priceMeter)
                 : $priceMeter;
-            $rowData['NOTES'] = $cutsFee > 0.0001
-                ? ('С резкой · ' . formatBasketMoney($priceShow) . ($isSheet ? ' ₽/м²' : ' ₽/м'))
-                : (string)$breakdown['NOTE'];
+            $rowData['NOTES'] = (string)$breakdown['NOTE'];
             $rowData['PRICE'] = $priceShow;
             $rowData['PRICE_FORMATED'] = CCurrencyLang::CurrencyFormat($priceShow, $currency, true);
             $rowData['FULL_PRICE'] = $priceShow;
@@ -1827,11 +1823,13 @@ function applyBasketCustomPriceDisplay(array &$rowData)
             $rowData['SUM_PRICE'] = roundBasketMoneyTenths($sum);
             $rowData['SUM_PRICE_FORMATED'] = formatBasketSumMoney($sum);
 
-            $hasDetail = !empty($breakdown['HAS_SURCHARGE']) || ((float)($breakdown['CUTS_FEE'] ?? 0) > 0.0001);
-            if ($hasDetail) {
+            if (!empty($breakdown['HAS_SURCHARGE'])) {
                 $displayLines = [];
                 foreach ($breakdown['LINES'] as $line) {
                     $kind = (string)($line['KIND'] ?? '');
+                    if (in_array($kind, ['cuts_fee', 'grand_total'], true)) {
+                        continue;
+                    }
                     if (in_array($kind, ['metal_total', 'grand_total'], true)) {
                         $displayLines[] = ['TEXT' => (string)($line['TEXT'] ?? '')];
                         continue;
@@ -2478,8 +2476,9 @@ function metplusBasketDebugFormulaHtml($productId, $quantity, $basketPrice, $pla
                 ? $cutsCount . ' рез. = <b>' . $n($b['CUTS_FEE']) . ' ₽</b>' . ($b['INCOMPLETE_METERS'] + $incompleteAtBase > 0.0001 ? ' (отрезать кусок от целого листа = 1 рез обязательно)' : '')
                 : 'нет');
             $areaTotal = $m2($quantity);
-            $lines[] = '<b>Итого:</b> ' . $n($b['METAL_SUM']) . ' + ' . $n($b['CUTS_FEE']) . ' = <b>' . $n($b['GRAND_TOTAL']) . ' ₽</b>'
-                . ' → цена в колонке = ' . $n($b['GRAND_TOTAL']) . ' ÷ ' . $n($areaTotal) . ' м² = <b>' . $n($areaTotal > 0 ? $b['GRAND_TOTAL'] / $areaTotal : 0) . ' ₽/м²</b>';
+            $lines[] = '<b>В строке:</b> металл <b>' . $n($b['METAL_SUM']) . ' ₽</b>'
+                . ' → цена в колонке = ' . $n($b['METAL_SUM']) . ' ÷ ' . $n($areaTotal) . ' м² = <b>' . $n($areaTotal > 0 ? $b['METAL_SUM'] / $areaTotal : 0) . ' ₽/м²</b>.'
+                . ($b['CUTS_FEE'] > 0.0001 ? ' Резы ' . $n($b['CUTS_FEE']) . ' ₽ в сумму строки не входят — они внизу в «Резка» и «Итого с резкой».' : '');
             $lines[] = '<span class="basket-debug__muted">Правило: целый лист — по цене за м²; кусок листа — +10% и 1 рез; '
                 . 'резка на 3+ куска — +10% на резанные листы. Без наценок, если стоит «Продажа только шт и 0,5 шт» или «Продажа кратно 1 м без наценки».</span>';
         }

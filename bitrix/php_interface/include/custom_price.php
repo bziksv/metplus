@@ -125,28 +125,15 @@ function customBasketPriceTypeHandler($productId, $quantity = 1, $arUserGroups =
             ? catalogSheetPriceToBasketMeterPrice($productId, $baseUnit, $ID_BLOCK)
             : $baseUnit;
 
-        // Базовый лист: целые / резанные(+10% при сложной) / неполная(+10%) / резы → цена за пог.м
+        // Базовый лист: целые / резанные(+10% при сложной) / неполная(+10%) → цена за пог.м.
+        // Резы, как у остальных товаров, в цену строки не входят — они в «Резка» внизу корзины.
         if ($isBasicSheet) {
             $breakdown = buildBasicSheetPositionBreakdown($productId, $quantity, $ID_BLOCK);
             if ($breakdown) {
-                $unitPrice = (float)$breakdown['BLENDED_PRICE'];
-                $cutsFee = (float)($breakdown['CUTS_FEE'] ?? 0);
-                $grandTotal = (float)($breakdown['GRAND_TOTAL'] ?? 0);
-                // оплата резов входит в стоимость позиции (как в «Итого» мастера)
-                if ($cutsFee > 0.0001 && $quantity > 0 && $grandTotal > 0) {
-                    $unitPrice = round($grandTotal / $quantity, 2);
-                }
-                $notes = (string)$breakdown['NOTE'];
-                if ($cutsFee > 0.0001) {
-                    $notes = 'С резкой · ' . formatBasketMoney(
-                        $isSheet ? basketMeterPriceToCatalogSheetPrice($productId, $unitPrice, $ID_BLOCK) : $unitPrice
-                    ) . ($isSheet ? ' ₽/м²' : ' ₽/м');
-                }
-
                 return buildCustomOptimalPriceResult(
                     $basePrice,
-                    $unitPrice,
-                    $notes
+                    (float)$breakdown['BLENDED_PRICE'],
+                    (string)$breakdown['NOTE']
                 );
             }
 
