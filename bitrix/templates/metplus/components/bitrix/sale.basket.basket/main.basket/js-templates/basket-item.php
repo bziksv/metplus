@@ -24,6 +24,9 @@ use Bitrix\Main\Localization\Loc;
                     {{NAME}}
                     {{/HAS_SECTION_LINK}}
                 </div>
+                {{#SIZE_TEXT}}
+                <div class="basket-item-size">{{SIZE_TEXT}}</div>
+                {{/SIZE_TEXT}}
 
                 {{#NO_CUT_PIECE}}
                 <div class="basket-item-cutting-actions">

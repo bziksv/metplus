@@ -278,6 +278,16 @@ foreach ($this->basketItems as $row)
         $rowData['DISPLAY_WEIGHT'] = '—';
     }
 
+    $sizeNum = static function ($value) {
+        return str_replace('.', ',', rtrim(rtrim(number_format((float)$value, 3, '.', ''), '0'), '.'));
+    };
+    $rowData['SIZE_TEXT'] = '';
+    if ($rowData['IS_SHEET'] && $rowData['BASKET_LENGTH_PER_PIECE'] > 0) {
+        $rowData['SIZE_TEXT'] = 'Размер ' . $sizeNum($rowData['BASKET_WIDTH']) . ' × ' . $sizeNum($rowData['BASKET_LENGTH_PER_PIECE']) . ' м';
+    } elseif ($rowData['BASKET_LENGTH_PER_PIECE'] > 0) {
+        $rowData['SIZE_TEXT'] = 'Длина штуки ' . $sizeNum($rowData['BASKET_LENGTH_PER_PIECE']) . ' м';
+    }
+
     applyBasketCustomPriceDisplay($rowData);
 
     $rowData['DEBUG_FORMULA_HTML'] = $row['PRODUCT_ID'] > 0

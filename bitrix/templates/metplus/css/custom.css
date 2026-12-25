@@ -3328,3 +3328,9 @@ html[data-catalog-view="concept2"] .subcategory-section {
         margin: 1em 0 0;
     }
 }
+
+.basket-item-size {
+    margin-top: 2px;
+    font-size: 13px;
+    color: #5b6b7d;
+}
