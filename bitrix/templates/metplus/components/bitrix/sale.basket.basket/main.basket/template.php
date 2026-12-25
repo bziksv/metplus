@@ -330,12 +330,14 @@ if (empty($arResult['ERROR_MESSAGE']))
                 var j = 0;
 
                 while (i < start && j < nextValue.length) {
-                    if (prev.charAt(i) === nextValue.charAt(j)) {
+                    // запятая не удаляется, а заменяется на точку — курсор не сдвигаем
+                    if (prev.charAt(i) === nextValue.charAt(j)
+                        || (prev.charAt(i) === ',' && nextValue.charAt(j) === '.')) {
                         i++;
                         j++;
                         continue;
                     }
-                    if (/[^\d\s+.]/.test(prev.charAt(i)) || prev.charAt(i) === ',') {
+                    if (/[^\d\s+.]/.test(prev.charAt(i))) {
                         removedBefore++;
                         i++;
                         continue;
